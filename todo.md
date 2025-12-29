@@ -38,3 +38,6 @@
 - [ ] Tests de bout en bout
 - [ ] Documentation utilisateur
 - [ ] Checkpoint final
+
+## Modifications demandées
+- [x] Désactiver la vérification d'authentification pour accès direct

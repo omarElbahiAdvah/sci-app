@@ -35,10 +35,10 @@ export function SCILayout({ children }: SCILayoutProps) {
   const { user, logout } = useAuth();
   const [location] = useLocation();
   
-  // Récupérer les notifications non lues
+  // Récupérer les notifications non lues (désactivé en mode démo)
   const { data: notifications } = trpc.notifications.list.useQuery(
     { nonLuesOnly: true },
-    { enabled: !!user }
+    { enabled: false } // Désactivé pour le mode démo
   );
 
   const navigationItems = [
@@ -98,9 +98,10 @@ export function SCILayout({ children }: SCILayoutProps) {
     },
   ];
 
+  // Afficher tous les éléments de navigation en mode démo
   const filteredNavItems = user
     ? navigationItems.filter((item) => item.roles.includes(user.role))
-    : [];
+    : navigationItems; // Accès complet en mode démo
 
   const isActive = (href: string) => {
     if (href === "/") return location === "/";
@@ -156,9 +157,9 @@ export function SCILayout({ children }: SCILayoutProps) {
                     <User className="h-4 w-4" />
                   </div>
                   <div className="flex flex-1 flex-col items-start text-left">
-                    <span className="text-sm font-medium">{user?.name || "Utilisateur"}</span>
+                    <span className="text-sm font-medium">{user?.name || "Utilisateur Invité"}</span>
                     <span className="text-xs text-muted-foreground capitalize">
-                      {user?.role?.replace("_", " ")}
+                      {user?.role?.replace("_", " ") || "Mode démo"}
                     </span>
                   </div>
                 </Button>

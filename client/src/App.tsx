@@ -17,6 +17,8 @@ function App() {
     );
   }
 
+  // Authentification désactivée pour accès direct
+  /*
   if (!user) {
     return (
       <div className="flex h-screen items-center justify-center bg-muted/30">
@@ -35,6 +37,7 @@ function App() {
       </div>
     );
   }
+  */
 
   return (
     <SCILayout>

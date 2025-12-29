@@ -1,0 +1,11 @@
+SET FOREIGN_KEY_CHECKS = 0;
+TRUNCATE TABLE notifications;
+TRUNCATE TABLE historique_actions;
+TRUNCATE TABLE regles_metier;
+TRUNCATE TABLE mises_en_conformite;
+TRUNCATE TABLE controles_analyse;
+TRUNCATE TABLE controles_physiques;
+TRUNCATE TABLE controles_documentaires;
+TRUNCATE TABLE dums;
+TRUNCATE TABLE organismes;
+SET FOREIGN_KEY_CHECKS = 1;

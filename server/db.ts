@@ -1,92 +1,393 @@
-import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import mysql from "mysql2/promise";
+import { eq, desc, and, or, sql, count, asc } from "drizzle-orm";
+import * as schema from "../drizzle/schema";
 
-let _db: ReturnType<typeof drizzle> | null = null;
+const connection = mysql.createPool(process.env.DATABASE_URL!);
+export const db = drizzle(connection, { schema, mode: "default" });
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
-export async function getDb() {
-  if (!_db && process.env.DATABASE_URL) {
-    try {
-      _db = drizzle(process.env.DATABASE_URL);
-    } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
-      _db = null;
-    }
-  }
-  return _db;
+// ============================================================================
+// HELPERS ORGANISMES
+// ============================================================================
+
+export async function getOrganismes() {
+  return db.select().from(schema.organismes).orderBy(schema.organismes.nom);
 }
 
-export async function upsertUser(user: InsertUser): Promise<void> {
-  if (!user.openId) {
-    throw new Error("User openId is required for upsert");
-  }
-
-  const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot upsert user: database not available");
-    return;
-  }
-
-  try {
-    const values: InsertUser = {
-      openId: user.openId,
-    };
-    const updateSet: Record<string, unknown> = {};
-
-    const textFields = ["name", "email", "loginMethod"] as const;
-    type TextField = (typeof textFields)[number];
-
-    const assignNullable = (field: TextField) => {
-      const value = user[field];
-      if (value === undefined) return;
-      const normalized = value ?? null;
-      values[field] = normalized;
-      updateSet[field] = normalized;
-    };
-
-    textFields.forEach(assignNullable);
-
-    if (user.lastSignedIn !== undefined) {
-      values.lastSignedIn = user.lastSignedIn;
-      updateSet.lastSignedIn = user.lastSignedIn;
-    }
-    if (user.role !== undefined) {
-      values.role = user.role;
-      updateSet.role = user.role;
-    } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
-    }
-
-    if (!values.lastSignedIn) {
-      values.lastSignedIn = new Date();
-    }
-
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
-
-    await db.insert(users).values(values).onDuplicateKeyUpdate({
-      set: updateSet,
-    });
-  } catch (error) {
-    console.error("[Database] Failed to upsert user:", error);
-    throw error;
-  }
+export async function getOrganismeById(id: number) {
+  const results = await db.select().from(schema.organismes).where(eq(schema.organismes.id, id));
+  return results[0];
 }
+
+export async function getOrganismesActifs() {
+  return db.select().from(schema.organismes)
+    .where(eq(schema.organismes.actif, true))
+    .orderBy(schema.organismes.nom);
+}
+
+export async function createOrganisme(data: schema.InsertOrganisme) {
+  const result = await db.insert(schema.organismes).values(data);
+  return result[0].insertId;
+}
+
+export async function updateOrganisme(id: number, data: Partial<schema.InsertOrganisme>) {
+  await db.update(schema.organismes).set(data).where(eq(schema.organismes.id, id));
+}
+
+export async function updateChargeOrganisme(id: number, increment: number) {
+  await db.update(schema.organismes)
+    .set({ chargeActuelle: sql`${schema.organismes.chargeActuelle} + ${increment}` })
+    .where(eq(schema.organismes.id, id));
+}
+
+// ============================================================================
+// HELPERS DUM
+// ============================================================================
+
+export async function getDUMs(filters?: {
+  statut?: string;
+  organismeId?: number;
+  controleurId?: number;
+  prioritaire?: boolean;
+  limit?: number;
+  offset?: number;
+}) {
+  let query = db.select().from(schema.dums);
+  
+  const conditions = [];
+  if (filters?.statut) conditions.push(eq(schema.dums.statut, filters.statut as any));
+  if (filters?.organismeId) conditions.push(eq(schema.dums.organismeId, filters.organismeId));
+  if (filters?.controleurId) conditions.push(eq(schema.dums.controleurId, filters.controleurId));
+  if (filters?.prioritaire !== undefined) conditions.push(eq(schema.dums.prioritaire, filters.prioritaire));
+  
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  query = query.orderBy(desc(schema.dums.prioritaire), desc(schema.dums.dateReception)) as any;
+  
+  if (filters?.limit) {
+    query = query.limit(filters.limit) as any;
+  }
+  if (filters?.offset) {
+    query = query.offset(filters.offset) as any;
+  }
+  
+  return query;
+}
+
+export async function getDUMById(id: number) {
+  const results = await db.select().from(schema.dums).where(eq(schema.dums.id, id));
+  return results[0];
+}
+
+export async function getDUMByNumero(numeroDUM: string) {
+  const results = await db.select().from(schema.dums).where(eq(schema.dums.numeroDUM, numeroDUM));
+  return results[0];
+}
+
+export async function createDUM(data: schema.InsertDUM) {
+  const result = await db.insert(schema.dums).values(data);
+  return result[0].insertId;
+}
+
+export async function updateDUM(id: number, data: Partial<schema.InsertDUM>) {
+  await db.update(schema.dums).set(data).where(eq(schema.dums.id, id));
+}
+
+export async function affecterDUM(dumId: number, organismeId: number, modeAffectation: string) {
+  await db.update(schema.dums).set({
+    organismeId,
+    dateAffectation: new Date(),
+    modeAffectation: modeAffectation as any,
+    statut: "affectee"
+  }).where(eq(schema.dums.id, dumId));
+  
+  // Incrémenter la charge de l'organisme
+  await updateChargeOrganisme(organismeId, 1);
+}
+
+export async function assignerControleur(dumId: number, controleurId: number) {
+  await db.update(schema.dums).set({
+    controleurId,
+    dateAssignation: new Date()
+  }).where(eq(schema.dums.id, dumId));
+}
+
+// ============================================================================
+// HELPERS CONTRÔLES DOCUMENTAIRES
+// ============================================================================
+
+export async function getControlesDocumentaires(dumId?: number) {
+  if (dumId) {
+    return db.select().from(schema.controlesDocumentaires)
+      .where(eq(schema.controlesDocumentaires.dumId, dumId))
+      .orderBy(desc(schema.controlesDocumentaires.dateDebut));
+  }
+  return db.select().from(schema.controlesDocumentaires)
+    .orderBy(desc(schema.controlesDocumentaires.dateDebut));
+}
+
+export async function getControleDocumentaireById(id: number) {
+  const results = await db.select().from(schema.controlesDocumentaires)
+    .where(eq(schema.controlesDocumentaires.id, id));
+  return results[0];
+}
+
+export async function createControleDocumentaire(data: schema.InsertControleDocumentaire) {
+  const result = await db.insert(schema.controlesDocumentaires).values(data);
+  return result[0].insertId;
+}
+
+export async function updateControleDocumentaire(id: number, data: Partial<schema.InsertControleDocumentaire>) {
+  await db.update(schema.controlesDocumentaires).set(data)
+    .where(eq(schema.controlesDocumentaires.id, id));
+}
+
+// ============================================================================
+// HELPERS CONTRÔLES PHYSIQUES
+// ============================================================================
+
+export async function getControlesPhysiques(dumId?: number) {
+  if (dumId) {
+    return db.select().from(schema.controlesPhysiques)
+      .where(eq(schema.controlesPhysiques.dumId, dumId))
+      .orderBy(desc(schema.controlesPhysiques.datePlanifiee));
+  }
+  return db.select().from(schema.controlesPhysiques)
+    .orderBy(desc(schema.controlesPhysiques.datePlanifiee));
+}
+
+export async function getControlePhysiqueById(id: number) {
+  const results = await db.select().from(schema.controlesPhysiques)
+    .where(eq(schema.controlesPhysiques.id, id));
+  return results[0];
+}
+
+export async function createControlePhysique(data: schema.InsertControlePhysique) {
+  const result = await db.insert(schema.controlesPhysiques).values(data);
+  return result[0].insertId;
+}
+
+export async function updateControlePhysique(id: number, data: Partial<schema.InsertControlePhysique>) {
+  await db.update(schema.controlesPhysiques).set(data)
+    .where(eq(schema.controlesPhysiques.id, id));
+}
+
+// ============================================================================
+// HELPERS CONTRÔLES D'ANALYSE
+// ============================================================================
+
+export async function getControlesAnalyse(dumId?: number) {
+  if (dumId) {
+    return db.select().from(schema.controlesAnalyse)
+      .where(eq(schema.controlesAnalyse.dumId, dumId))
+      .orderBy(desc(schema.controlesAnalyse.dateEnvoi));
+  }
+  return db.select().from(schema.controlesAnalyse)
+    .orderBy(desc(schema.controlesAnalyse.dateEnvoi));
+}
+
+export async function getControleAnalyseById(id: number) {
+  const results = await db.select().from(schema.controlesAnalyse)
+    .where(eq(schema.controlesAnalyse.id, id));
+  return results[0];
+}
+
+export async function createControleAnalyse(data: schema.InsertControleAnalyse) {
+  const result = await db.insert(schema.controlesAnalyse).values(data);
+  return result[0].insertId;
+}
+
+export async function updateControleAnalyse(id: number, data: Partial<schema.InsertControleAnalyse>) {
+  await db.update(schema.controlesAnalyse).set(data)
+    .where(eq(schema.controlesAnalyse.id, id));
+}
+
+// ============================================================================
+// HELPERS MISE EN CONFORMITÉ
+// ============================================================================
+
+export async function getMisesEnConformite(dumId?: number) {
+  if (dumId) {
+    return db.select().from(schema.misesEnConformite)
+      .where(eq(schema.misesEnConformite.dumId, dumId))
+      .orderBy(desc(schema.misesEnConformite.createdAt));
+  }
+  return db.select().from(schema.misesEnConformite)
+    .orderBy(desc(schema.misesEnConformite.createdAt));
+}
+
+export async function getMiseEnConformiteById(id: number) {
+  const results = await db.select().from(schema.misesEnConformite)
+    .where(eq(schema.misesEnConformite.id, id));
+  return results[0];
+}
+
+export async function createMiseEnConformite(data: schema.InsertMiseEnConformite) {
+  const result = await db.insert(schema.misesEnConformite).values(data);
+  return result[0].insertId;
+}
+
+export async function updateMiseEnConformite(id: number, data: Partial<schema.InsertMiseEnConformite>) {
+  await db.update(schema.misesEnConformite).set(data)
+    .where(eq(schema.misesEnConformite.id, id));
+}
+
+// ============================================================================
+// HELPERS HISTORIQUE
+// ============================================================================
+
+export async function createHistoriqueAction(data: schema.InsertHistoriqueAction) {
+  await db.insert(schema.historiqueActions).values(data);
+}
+
+export async function getHistoriqueDUM(dumId: number) {
+  return db.select().from(schema.historiqueActions)
+    .where(eq(schema.historiqueActions.dumId, dumId))
+    .orderBy(desc(schema.historiqueActions.createdAt));
+}
+
+// ============================================================================
+// HELPERS RÈGLES MÉTIER
+// ============================================================================
+
+export async function getReglesMetier(type?: string) {
+  let query = db.select().from(schema.reglesMetier)
+    .where(eq(schema.reglesMetier.actif, true));
+  
+  if (type) {
+    return db.select().from(schema.reglesMetier)
+      .where(and(
+        eq(schema.reglesMetier.actif, true),
+        eq(schema.reglesMetier.type, type as any)
+      ))
+      .orderBy(desc(schema.reglesMetier.priorite));
+  }
+  
+  return query.orderBy(desc(schema.reglesMetier.priorite));
+}
+
+export async function getRegleMetierById(id: number) {
+  const results = await db.select().from(schema.reglesMetier)
+    .where(eq(schema.reglesMetier.id, id));
+  return results[0];
+}
+
+export async function createRegleMetier(data: schema.InsertRegleMetier) {
+  const result = await db.insert(schema.reglesMetier).values(data);
+  return result[0].insertId;
+}
+
+export async function updateRegleMetier(id: number, data: Partial<schema.InsertRegleMetier>) {
+  await db.update(schema.reglesMetier).set(data)
+    .where(eq(schema.reglesMetier.id, id));
+}
+
+// ============================================================================
+// HELPERS NOTIFICATIONS
+// ============================================================================
+
+export async function createNotification(data: schema.InsertNotification) {
+  await db.insert(schema.notifications).values(data);
+}
+
+export async function getNotifications(userId: number, nonLuesOnly = false) {
+  let query = db.select().from(schema.notifications)
+    .where(eq(schema.notifications.userId, userId));
+  
+  if (nonLuesOnly) {
+    return db.select().from(schema.notifications)
+      .where(and(
+        eq(schema.notifications.userId, userId),
+        eq(schema.notifications.lue, false)
+      ))
+      .orderBy(desc(schema.notifications.createdAt));
+  }
+  
+  return query.orderBy(desc(schema.notifications.createdAt));
+}
+
+export async function marquerNotificationLue(id: number) {
+  await db.update(schema.notifications).set({ lue: true })
+    .where(eq(schema.notifications.id, id));
+}
+
+// ============================================================================
+// STATISTIQUES ET TABLEAUX DE BORD
+// ============================================================================
+
+export async function getStatistiquesDUM() {
+  const total = await db.select({ count: count() }).from(schema.dums);
+  const enAttente = await db.select({ count: count() }).from(schema.dums)
+    .where(eq(schema.dums.statut, "en_attente"));
+  const affectees = await db.select({ count: count() }).from(schema.dums)
+    .where(eq(schema.dums.statut, "affectee"));
+  const conformes = await db.select({ count: count() }).from(schema.dums)
+    .where(eq(schema.dums.statut, "conforme"));
+  const nonConformes = await db.select({ count: count() }).from(schema.dums)
+    .where(eq(schema.dums.statut, "non_conforme"));
+  
+  return {
+    total: total[0].count,
+    enAttente: enAttente[0].count,
+    affectees: affectees[0].count,
+    conformes: conformes[0].count,
+    nonConformes: nonConformes[0].count
+  };
+}
+
+export async function getStatistiquesOrganismes() {
+  return db.select({
+    id: schema.organismes.id,
+    nom: schema.organismes.nom,
+    type: schema.organismes.type,
+    chargeActuelle: schema.organismes.chargeActuelle
+  }).from(schema.organismes)
+    .where(eq(schema.organismes.actif, true))
+    .orderBy(desc(schema.organismes.chargeActuelle));
+}
+
+export async function getDUMsRecentes(limit = 10) {
+  return db.select().from(schema.dums)
+    .orderBy(desc(schema.dums.dateReception))
+    .limit(limit);
+}
+
+// ============================================================================
+// HELPERS UTILISATEURS (pour l'authentification)
+// ============================================================================
 
 export async function getUserByOpenId(openId: string) {
-  const db = await getDb();
-  if (!db) {
-    console.warn("[Database] Cannot get user: database not available");
-    return undefined;
-  }
-
-  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
-
-  return result.length > 0 ? result[0] : undefined;
+  const results = await db.select().from(schema.users).where(eq(schema.users.openId, openId));
+  return results[0];
 }
 
-// TODO: add feature queries here as your schema grows.
+export async function upsertUser(data: {
+  openId: string;
+  name?: string | null;
+  email?: string | null;
+  loginMethod?: string | null;
+  lastSignedIn?: Date;
+}) {
+  const existing = await getUserByOpenId(data.openId);
+  
+  if (existing) {
+    await db.update(schema.users)
+      .set({
+        ...data,
+        updatedAt: new Date()
+      })
+      .where(eq(schema.users.openId, data.openId));
+    return existing.id;
+  } else {
+    const result = await db.insert(schema.users).values({
+      ...data,
+      role: "user",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastSignedIn: data.lastSignedIn || new Date()
+    } as any);
+    return result[0].insertId;
+  }
+}

@@ -1,22 +1,21 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, boolean, json } from "drizzle-orm/mysql-core";
 
 /**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
+ * Schéma de base de données pour le Système de Contrôle à l'Importation (SCI)
  */
+
+// ============================================================================
+// UTILISATEURS ET AUTHENTIFICATION
+// ============================================================================
+
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
   loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
+  role: mysqlEnum("role", ["user", "admin", "agent_cellule", "controleur", "importateur"]).default("user").notNull(),
+  organismeId: int("organismeId"), // Pour les contrôleurs
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
@@ -25,4 +24,299 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ============================================================================
+// ORGANISMES DE CONTRÔLE
+// ============================================================================
+
+export const organismes = mysqlTable("organismes", {
+  id: int("id").autoincrement().primaryKey(),
+  code: varchar("code", { length: 50 }).notNull().unique(),
+  nom: varchar("nom", { length: 255 }).notNull(),
+  type: mysqlEnum("type", ["sanitaire", "phytosanitaire", "veterinaire", "qualite", "autre"]).notNull(),
+  adresse: text("adresse"),
+  telephone: varchar("telephone", { length: 50 }),
+  email: varchar("email", { length: 320 }),
+  actif: boolean("actif").default(true).notNull(),
+  chargeActuelle: int("chargeActuelle").default(0).notNull(), // Nombre de DUM en cours
+  specialisations: json("specialisations"), // Liste des codes SH spécialisés
+  zonesGeographiques: json("zonesGeographiques"), // Liste des zones
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Organisme = typeof organismes.$inferSelect;
+export type InsertOrganisme = typeof organismes.$inferInsert;
+
+// ============================================================================
+// DÉCLARATIONS UNIQUES DE MARCHANDISES (DUM)
+// ============================================================================
+
+export const dums = mysqlTable("dums", {
+  id: int("id").autoincrement().primaryKey(),
+  numeroDUM: varchar("numeroDUM", { length: 100 }).notNull().unique(),
+  dateReception: timestamp("dateReception").defaultNow().notNull(),
+  prioritaire: boolean("prioritaire").default(false).notNull(),
+  
+  // Informations importateur
+  importateurNom: varchar("importateurNom", { length: 255 }).notNull(),
+  importateurICE: varchar("importateurICE", { length: 50 }),
+  importateurEmail: varchar("importateurEmail", { length: 320 }),
+  
+  // Informations marchandise
+  descriptionMarchandise: text("descriptionMarchandise").notNull(),
+  codeSH: varchar("codeSH", { length: 20 }).notNull(), // Code du système harmonisé
+  paysOrigine: varchar("paysOrigine", { length: 100 }).notNull(),
+  valeurDouaniere: decimal("valeurDouaniere", { precision: 15, scale: 2 }),
+  poids: decimal("poids", { precision: 10, scale: 2 }),
+  unite: varchar("unite", { length: 20 }),
+  
+  // Localisation
+  bureauDouane: varchar("bureauDouane", { length: 100 }),
+  lieuStockage: varchar("lieuStockage", { length: 255 }),
+  
+  // Statut et workflow
+  statut: mysqlEnum("statut", [
+    "en_attente",
+    "affectee",
+    "controle_documentaire",
+    "controle_physique",
+    "controle_analyse",
+    "mise_en_conformite",
+    "conforme",
+    "non_conforme",
+    "enlevement_conditionne"
+  ]).default("en_attente").notNull(),
+  
+  // Affectation
+  organismeId: int("organismeId"),
+  dateAffectation: timestamp("dateAffectation"),
+  modeAffectation: mysqlEnum("modeAffectation", [
+    "rotation",
+    "charge",
+    "specialisation",
+    "risque",
+    "geographique"
+  ]),
+  
+  // Contrôleur assigné
+  controleurId: int("controleurId"),
+  dateAssignation: timestamp("dateAssignation"),
+  
+  // Évaluation de risque
+  scoreRisque: int("scoreRisque").default(0),
+  niveauRisque: mysqlEnum("niveauRisque", ["faible", "moyen", "eleve"]).default("faible"),
+  
+  // Documents
+  documentsJoints: json("documentsJoints"),
+  
+  // Décision finale
+  decisionFinale: mysqlEnum("decisionFinale", ["conforme", "non_conforme", "mise_en_conformite"]),
+  dateDecision: timestamp("dateDecision"),
+  motifDecision: text("motifDecision"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DUM = typeof dums.$inferSelect;
+export type InsertDUM = typeof dums.$inferInsert;
+
+// ============================================================================
+// CONTRÔLES DOCUMENTAIRES
+// ============================================================================
+
+export const controlesDocumentaires = mysqlTable("controles_documentaires", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  controleurId: int("controleurId").notNull(),
+  dateDebut: timestamp("dateDebut").defaultNow().notNull(),
+  dateFin: timestamp("dateFin"),
+  
+  statut: mysqlEnum("statut", ["en_cours", "termine", "suspendu"]).default("en_cours").notNull(),
+  
+  // Vérifications
+  certificatOrigine: boolean("certificatOrigine").default(false),
+  factureCommerciale: boolean("factureCommerciale").default(false),
+  listeColisage: boolean("listeColisage").default(false),
+  certificatConformite: boolean("certificatConformite").default(false),
+  autresDocuments: json("autresDocuments"),
+  
+  // Résultat
+  resultat: mysqlEnum("resultat", ["conforme", "non_conforme", "controle_physique_requis"]),
+  observations: text("observations"),
+  anomaliesDetectees: json("anomaliesDetectees"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ControleDocumentaire = typeof controlesDocumentaires.$inferSelect;
+export type InsertControleDocumentaire = typeof controlesDocumentaires.$inferInsert;
+
+// ============================================================================
+// CONTRÔLES PHYSIQUES
+// ============================================================================
+
+export const controlesPhysiques = mysqlTable("controles_physiques", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  controleurId: int("controleurId").notNull(),
+  
+  // Planification
+  datePlanifiee: timestamp("datePlanifiee").notNull(),
+  lieuVisite: varchar("lieuVisite", { length: 255 }).notNull(),
+  statut: mysqlEnum("statut", ["planifie", "en_cours", "termine", "annule"]).default("planifie").notNull(),
+  
+  // Exécution
+  dateRealisation: timestamp("dateRealisation"),
+  heureDebut: varchar("heureDebut", { length: 10 }),
+  heureFin: varchar("heureFin", { length: 10 }),
+  
+  // Inspection
+  echantillonsPrelevement: boolean("echantillonsPrelevement").default(false),
+  nombreEchantillons: int("nombreEchantillons"),
+  typeEchantillons: text("typeEchantillons"),
+  
+  // Résultat
+  resultat: mysqlEnum("resultat", ["conforme", "non_conforme", "analyse_requise"]),
+  observations: text("observations"),
+  anomaliesDetectees: json("anomaliesDetectees"),
+  photosInspection: json("photosInspection"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ControlePhysique = typeof controlesPhysiques.$inferSelect;
+export type InsertControlePhysique = typeof controlesPhysiques.$inferInsert;
+
+// ============================================================================
+// CONTRÔLES D'ANALYSE EN LABORATOIRE
+// ============================================================================
+
+export const controlesAnalyse = mysqlTable("controles_analyse", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  controlePhysiqueId: int("controlePhysiqueId"),
+  laboratoireNom: varchar("laboratoireNom", { length: 255 }).notNull(),
+  
+  // Échantillons
+  numeroEchantillon: varchar("numeroEchantillon", { length: 100 }).notNull().unique(),
+  typeAnalyse: varchar("typeAnalyse", { length: 255 }).notNull(),
+  dateEnvoi: timestamp("dateEnvoi").defaultNow().notNull(),
+  dateReceptionPrevue: timestamp("dateReceptionPrevue"),
+  
+  // Statut
+  statut: mysqlEnum("statut", ["en_attente", "en_cours", "termine"]).default("en_attente").notNull(),
+  
+  // Résultats
+  dateResultat: timestamp("dateResultat"),
+  resultat: mysqlEnum("resultat", ["conforme", "non_conforme"]),
+  valeursAnalysees: json("valeursAnalysees"),
+  rapportAnalyse: text("rapportAnalyse"),
+  documentResultat: varchar("documentResultat", { length: 500 }),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ControleAnalyse = typeof controlesAnalyse.$inferSelect;
+export type InsertControleAnalyse = typeof controlesAnalyse.$inferInsert;
+
+// ============================================================================
+// MISE EN CONFORMITÉ
+// ============================================================================
+
+export const misesEnConformite = mysqlTable("mises_en_conformite", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  
+  // Non-conformités
+  typeNonConformite: varchar("typeNonConformite", { length: 255 }).notNull(),
+  descriptionNonConformite: text("descriptionNonConformite").notNull(),
+  gravite: mysqlEnum("gravite", ["mineure", "majeure", "critique"]).notNull(),
+  
+  // Actions correctives
+  actionsCorrectives: text("actionsCorrectives").notNull(),
+  delaiConformite: timestamp("delaiConformite").notNull(),
+  
+  // Statut
+  statut: mysqlEnum("statut", ["en_cours", "conforme", "non_conforme", "enlevement_conditionne"]).default("en_cours").notNull(),
+  
+  // Suivi
+  dateVerification: timestamp("dateVerification"),
+  resultatVerification: mysqlEnum("resultatVerification", ["conforme", "non_conforme"]),
+  observationsVerification: text("observationsVerification"),
+  
+  // Enlèvement conditionné
+  enlevementConditionne: boolean("enlevementConditionne").default(false),
+  conditionsEnlevement: text("conditionsEnlevement"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type MiseEnConformite = typeof misesEnConformite.$inferSelect;
+export type InsertMiseEnConformite = typeof misesEnConformite.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES ACTIONS
+// ============================================================================
+
+export const historiqueActions = mysqlTable("historique_actions", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  userId: int("userId").notNull(),
+  action: varchar("action", { length: 255 }).notNull(),
+  description: text("description"),
+  ancienneValeur: text("ancienneValeur"),
+  nouvelleValeur: text("nouvelleValeur"),
+  metadata: json("metadata"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type HistoriqueAction = typeof historiqueActions.$inferSelect;
+export type InsertHistoriqueAction = typeof historiqueActions.$inferInsert;
+
+// ============================================================================
+// RÈGLES MÉTIER
+// ============================================================================
+
+export const reglesMetier = mysqlTable("regles_metier", {
+  id: int("id").autoincrement().primaryKey(),
+  nom: varchar("nom", { length: 255 }).notNull(),
+  description: text("description"),
+  type: mysqlEnum("type", ["affectation", "risque", "controle"]).notNull(),
+  actif: boolean("actif").default(true).notNull(),
+  priorite: int("priorite").default(0).notNull(),
+  
+  // Conditions (JSON pour flexibilité)
+  conditions: json("conditions").notNull(),
+  
+  // Actions
+  actions: json("actions").notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type RegleMetier = typeof reglesMetier.$inferSelect;
+export type InsertRegleMetier = typeof reglesMetier.$inferInsert;
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+export const notifications = mysqlTable("notifications", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  type: mysqlEnum("type", ["info", "warning", "error", "success"]).default("info").notNull(),
+  titre: varchar("titre", { length: 255 }).notNull(),
+  message: text("message").notNull(),
+  lue: boolean("lue").default(false).notNull(),
+  dumId: int("dumId"), // Référence optionnelle à une DUM
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = typeof notifications.$inferInsert;

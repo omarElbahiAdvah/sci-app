@@ -1,10 +1,582 @@
+import { z } from "zod";
+import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
+import * as db from "./db";
+import { TRPCError } from "@trpc/server";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+
+/**
+ * Procédures tRPC pour le système SCI
+ */
+
+// ============================================================================
+// ROUTER ORGANISMES
+// ============================================================================
+
+const organismesRouter = router({
+  list: protectedProcedure.query(async () => {
+    return await db.getOrganismes();
+  }),
+
+  listActifs: protectedProcedure.query(async () => {
+    return await db.getOrganismesActifs();
+  }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const organisme = await db.getOrganismeById(input.id);
+      if (!organisme) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Organisme non trouvé" });
+      }
+      return organisme;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      code: z.string(),
+      nom: z.string(),
+      type: z.enum(["sanitaire", "phytosanitaire", "veterinaire", "qualite", "autre"]),
+      adresse: z.string().optional(),
+      telephone: z.string().optional(),
+      email: z.string().email().optional(),
+      specialisations: z.array(z.string()).optional(),
+      zonesGeographiques: z.array(z.string()).optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      // Vérifier que l'utilisateur est admin ou agent_cellule
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      const id = await db.createOrganisme(input as any);
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        nom: z.string().optional(),
+        adresse: z.string().optional(),
+        telephone: z.string().optional(),
+        email: z.string().email().optional(),
+        actif: z.boolean().optional(),
+        specialisations: z.array(z.string()).optional(),
+        zonesGeographiques: z.array(z.string()).optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      await db.updateOrganisme(input.id, input.data as any);
+      return { success: true };
+    }),
+
+  statistiques: protectedProcedure.query(async () => {
+    return await db.getStatistiquesOrganismes();
+  }),
+});
+
+// ============================================================================
+// ROUTER DUM
+// ============================================================================
+
+const dumsRouter = router({
+  list: protectedProcedure
+    .input(z.object({
+      statut: z.string().optional(),
+      organismeId: z.number().optional(),
+      controleurId: z.number().optional(),
+      prioritaire: z.boolean().optional(),
+      limit: z.number().optional(),
+      offset: z.number().optional(),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      // Filtrer selon le rôle
+      let filters = input || {};
+      
+      if (ctx.user.role === "controleur" && ctx.user.organismeId) {
+        filters = { ...filters, organismeId: ctx.user.organismeId };
+      }
+
+      return await db.getDUMs(filters);
+    }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const dum = await db.getDUMById(input.id);
+      if (!dum) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      }
+      return dum;
+    }),
+
+  getByNumero: protectedProcedure
+    .input(z.object({ numeroDUM: z.string() }))
+    .query(async ({ input }) => {
+      const dum = await db.getDUMByNumero(input.numeroDUM);
+      if (!dum) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      }
+      return dum;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      numeroDUM: z.string(),
+      prioritaire: z.boolean().default(false),
+      importateurNom: z.string(),
+      importateurICE: z.string().optional(),
+      importateurEmail: z.string().email().optional(),
+      descriptionMarchandise: z.string(),
+      codeSH: z.string(),
+      paysOrigine: z.string(),
+      valeurDouaniere: z.number().optional(),
+      poids: z.number().optional(),
+      unite: z.string().optional(),
+      bureauDouane: z.string().optional(),
+      lieuStockage: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      // Vérifier que le numéro DUM n'existe pas déjà
+      const existing = await db.getDUMByNumero(input.numeroDUM);
+      if (existing) {
+        throw new TRPCError({ code: "CONFLICT", message: "Ce numéro DUM existe déjà" });
+      }
+
+      const id = await db.createDUM(input as any);
+      
+      // Créer une entrée dans l'historique
+      await db.createHistoriqueAction({
+        dumId: id,
+        userId: ctx.user.id,
+        action: "Création DUM",
+        description: `DUM ${input.numeroDUM} créée`,
+      });
+
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        statut: z.string().optional(),
+        decisionFinale: z.string().optional(),
+        motifDecision: z.string().optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateDUM(input.id, input.data as any);
+      
+      await db.createHistoriqueAction({
+        dumId: input.id,
+        userId: ctx.user.id,
+        action: "Mise à jour DUM",
+        description: `Statut mis à jour: ${input.data.statut || "N/A"}`,
+      });
+
+      return { success: true };
+    }),
+
+  affecter: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      organismeId: z.number(),
+      modeAffectation: z.enum(["rotation", "charge", "specialisation", "risque", "geographique"]),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      await db.affecterDUM(input.dumId, input.organismeId, input.modeAffectation);
+      
+      const dum = await db.getDUMById(input.dumId);
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Affectation DUM",
+        description: `DUM affectée à l'organisme ${input.organismeId} (mode: ${input.modeAffectation})`,
+      });
+
+      return { success: true };
+    }),
+
+  assignerControleur: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      controleurId: z.number(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      await db.assignerControleur(input.dumId, input.controleurId);
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Assignation contrôleur",
+        description: `Contrôleur ${input.controleurId} assigné`,
+      });
+
+      return { success: true };
+    }),
+
+  statistiques: protectedProcedure.query(async () => {
+    return await db.getStatistiquesDUM();
+  }),
+
+  recentes: protectedProcedure
+    .input(z.object({ limit: z.number().default(10) }))
+    .query(async ({ input }) => {
+      return await db.getDUMsRecentes(input.limit);
+    }),
+
+  historique: protectedProcedure
+    .input(z.object({ dumId: z.number() }))
+    .query(async ({ input }) => {
+      return await db.getHistoriqueDUM(input.dumId);
+    }),
+});
+
+// ============================================================================
+// ROUTER CONTRÔLES DOCUMENTAIRES
+// ============================================================================
+
+const controlesDocumentairesRouter = router({
+  list: protectedProcedure
+    .input(z.object({ dumId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      return await db.getControlesDocumentaires(input?.dumId);
+    }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const controle = await db.getControleDocumentaireById(input.id);
+      if (!controle) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+      }
+      return controle;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      controleurId: z.number(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const id = await db.createControleDocumentaire(input as any);
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Début contrôle documentaire",
+        description: "Contrôle documentaire démarré",
+      });
+
+      // Mettre à jour le statut de la DUM
+      await db.updateDUM(input.dumId, { statut: "controle_documentaire" });
+
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        certificatOrigine: z.boolean().optional(),
+        factureCommerciale: z.boolean().optional(),
+        listeColisage: z.boolean().optional(),
+        certificatConformite: z.boolean().optional(),
+        resultat: z.enum(["conforme", "non_conforme", "controle_physique_requis"]).optional(),
+        observations: z.string().optional(),
+        statut: z.enum(["en_cours", "termine", "suspendu"]).optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateControleDocumentaire(input.id, input.data as any);
+      
+      const controle = await db.getControleDocumentaireById(input.id);
+      if (controle && input.data.resultat) {
+        await db.createHistoriqueAction({
+          dumId: controle.dumId,
+          userId: ctx.user.id,
+          action: "Mise à jour contrôle documentaire",
+          description: `Résultat: ${input.data.resultat}`,
+        });
+      }
+
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER CONTRÔLES PHYSIQUES
+// ============================================================================
+
+const controlesPhysiquesRouter = router({
+  list: protectedProcedure
+    .input(z.object({ dumId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      return await db.getControlesPhysiques(input?.dumId);
+    }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const controle = await db.getControlePhysiqueById(input.id);
+      if (!controle) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+      }
+      return controle;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      controleurId: z.number(),
+      datePlanifiee: z.date(),
+      lieuVisite: z.string(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const id = await db.createControlePhysique(input as any);
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Planification contrôle physique",
+        description: `Contrôle physique planifié pour le ${input.datePlanifiee.toLocaleDateString()}`,
+      });
+
+      await db.updateDUM(input.dumId, { statut: "controle_physique" });
+
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        statut: z.enum(["planifie", "en_cours", "termine", "annule"]).optional(),
+        dateRealisation: z.date().optional(),
+        heureDebut: z.string().optional(),
+        heureFin: z.string().optional(),
+        echantillonsPrelevement: z.boolean().optional(),
+        nombreEchantillons: z.number().optional(),
+        typeEchantillons: z.string().optional(),
+        resultat: z.enum(["conforme", "non_conforme", "analyse_requise"]).optional(),
+        observations: z.string().optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateControlePhysique(input.id, input.data as any);
+      
+      const controle = await db.getControlePhysiqueById(input.id);
+      if (controle && input.data.resultat) {
+        await db.createHistoriqueAction({
+          dumId: controle.dumId,
+          userId: ctx.user.id,
+          action: "Mise à jour contrôle physique",
+          description: `Résultat: ${input.data.resultat}`,
+        });
+      }
+
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER CONTRÔLES D'ANALYSE
+// ============================================================================
+
+const controlesAnalyseRouter = router({
+  list: protectedProcedure
+    .input(z.object({ dumId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      return await db.getControlesAnalyse(input?.dumId);
+    }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const controle = await db.getControleAnalyseById(input.id);
+      if (!controle) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+      }
+      return controle;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      controlePhysiqueId: z.number().optional(),
+      laboratoireNom: z.string(),
+      numeroEchantillon: z.string(),
+      typeAnalyse: z.string(),
+      dateReceptionPrevue: z.date().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const id = await db.createControleAnalyse(input as any);
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Envoi échantillon laboratoire",
+        description: `Échantillon ${input.numeroEchantillon} envoyé à ${input.laboratoireNom}`,
+      });
+
+      await db.updateDUM(input.dumId, { statut: "controle_analyse" });
+
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        statut: z.enum(["en_attente", "en_cours", "termine"]).optional(),
+        dateResultat: z.date().optional(),
+        resultat: z.enum(["conforme", "non_conforme"]).optional(),
+        rapportAnalyse: z.string().optional(),
+        documentResultat: z.string().optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateControleAnalyse(input.id, input.data as any);
+      
+      const controle = await db.getControleAnalyseById(input.id);
+      if (controle && input.data.resultat) {
+        await db.createHistoriqueAction({
+          dumId: controle.dumId,
+          userId: ctx.user.id,
+          action: "Résultat analyse laboratoire",
+          description: `Résultat: ${input.data.resultat}`,
+        });
+      }
+
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER MISE EN CONFORMITÉ
+// ============================================================================
+
+const misesEnConformiteRouter = router({
+  list: protectedProcedure
+    .input(z.object({ dumId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      return await db.getMisesEnConformite(input?.dumId);
+    }),
+
+  getById: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .query(async ({ input }) => {
+      const mise = await db.getMiseEnConformiteById(input.id);
+      if (!mise) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Mise en conformité non trouvée" });
+      }
+      return mise;
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      typeNonConformite: z.string(),
+      descriptionNonConformite: z.string(),
+      gravite: z.enum(["mineure", "majeure", "critique"]),
+      actionsCorrectives: z.string(),
+      delaiConformite: z.date(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const id = await db.createMiseEnConformite(input as any);
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Mise en conformité requise",
+        description: `Non-conformité détectée: ${input.typeNonConformite}`,
+      });
+
+      await db.updateDUM(input.dumId, { statut: "mise_en_conformite" });
+
+      return { id, success: true };
+    }),
+
+  update: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      data: z.object({
+        statut: z.enum(["en_cours", "conforme", "non_conforme", "enlevement_conditionne"]).optional(),
+        dateVerification: z.date().optional(),
+        resultatVerification: z.enum(["conforme", "non_conforme"]).optional(),
+        observationsVerification: z.string().optional(),
+        enlevementConditionne: z.boolean().optional(),
+        conditionsEnlevement: z.string().optional(),
+      })
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateMiseEnConformite(input.id, input.data as any);
+      
+      const mise = await db.getMiseEnConformiteById(input.id);
+      if (mise && input.data.resultatVerification) {
+        await db.createHistoriqueAction({
+          dumId: mise.dumId,
+          userId: ctx.user.id,
+          action: "Vérification mise en conformité",
+          description: `Résultat: ${input.data.resultatVerification}`,
+        });
+
+        // Mettre à jour le statut de la DUM si conforme
+        if (input.data.resultatVerification === "conforme") {
+          await db.updateDUM(mise.dumId, { 
+            statut: "conforme",
+            decisionFinale: "conforme"
+          });
+        }
+      }
+
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER NOTIFICATIONS
+// ============================================================================
+
+const notificationsRouter = router({
+  list: protectedProcedure
+    .input(z.object({ nonLuesOnly: z.boolean().default(false) }))
+    .query(async ({ input, ctx }) => {
+      return await db.getNotifications(ctx.user.id, input.nonLuesOnly);
+    }),
+
+  marquerLue: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      await db.marquerNotificationLue(input.id);
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER PRINCIPAL
+// ============================================================================
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
@@ -16,13 +588,13 @@ export const appRouter = router({
       } as const;
     }),
   }),
-
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  organismes: organismesRouter,
+  dums: dumsRouter,
+  controlesDocumentaires: controlesDocumentairesRouter,
+  controlesPhysiques: controlesPhysiquesRouter,
+  controlesAnalyse: controlesAnalyseRouter,
+  misesEnConformite: misesEnConformiteRouter,
+  notifications: notificationsRouter,
 });
 
 export type AppRouter = typeof appRouter;

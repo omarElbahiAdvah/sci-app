@@ -1,0 +1,9 @@
+{
+  "query": "SET FOREIGN_KEY_CHECKS = 0; TRUNCATE TABLE notifications; TRUNCATE TABLE historique_actions; TRUNCATE TABLE regles_metier; TRUNCATE TABLE mises_en_conformite; TRUNCATE TABLE controles_analyse; TRUNCATE TABLE controles_physiques; TRUNCATE TABLE controles_documentaires; TRUNCATE TABLE dums; TRUNCATE TABLE organismes; SET FOREIGN_KEY_CHECKS = 1;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SET FOREIGN_KEY_CHECKS = 0; TRUNCATE TABLE notifications; TRUNCATE TABLE historique_actions; TRUNCATE TABLE regles_metier; TRUNCATE TABLE mises_en_conformite; TRUNCATE TABLE controles_analyse; TRUNCATE TABLE controles_physiques; TRUNCATE TABLE controles_documentaires; TRUNCATE TABLE dums; TRUNCATE TABLE organismes; SET FOREIGN_KEY_CHECKS = 1;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1527
+}

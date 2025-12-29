@@ -1,41 +1,115 @@
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
-import ErrorBoundary from "./components/ErrorBoundary";
-import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+import { Route, Switch, Redirect } from "wouter";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { SCILayout } from "@/components/SCILayout";
+import Home from "@/pages/Home";
 
-function Router() {
-  // make sure to consider if you need authentication for certain routes
+function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]"></div>
+          <p className="mt-4 text-muted-foreground">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-muted/30">
+        <div className="max-w-md text-center space-y-4">
+          <h1 className="text-3xl font-bold">Système de Contrôle à l'Importation</h1>
+          <p className="text-muted-foreground">
+            Veuillez vous connecter pour accéder à l'application
+          </p>
+          <a
+            href={`${import.meta.env.VITE_OAUTH_PORTAL_URL}?app_id=${import.meta.env.VITE_APP_ID}`}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-8 py-3 text-sm font-medium text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          >
+            Se connecter
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
-      <Route component={NotFound} />
-    </Switch>
+    <SCILayout>
+      <Switch>
+        <Route path="/" component={Home} />
+        
+        {/* Routes placeholder - à implémenter */}
+        <Route path="/reception">
+          <PlaceholderPage title="Réception DUM" description="Module de réception et enregistrement des déclarations" />
+        </Route>
+        
+        <Route path="/affectation">
+          <PlaceholderPage title="Affectation" description="Module d'affectation automatique aux organismes" />
+        </Route>
+        
+        <Route path="/controle-documentaire">
+          <PlaceholderPage title="Contrôle documentaire" description="Module de contrôle des documents" />
+        </Route>
+        
+        <Route path="/controle-physique">
+          <PlaceholderPage title="Contrôle physique" description="Module de contrôle physique des marchandises" />
+        </Route>
+        
+        <Route path="/controle-analyse">
+          <PlaceholderPage title="Contrôle analyse" description="Module de contrôle d'analyse en laboratoire" />
+        </Route>
+        
+        <Route path="/mise-en-conformite">
+          <PlaceholderPage title="Mise en conformité" description="Module de gestion des non-conformités" />
+        </Route>
+        
+        <Route path="/organismes">
+          <PlaceholderPage title="Organismes" description="Gestion des organismes de contrôle" />
+        </Route>
+        
+        <Route path="/rapports">
+          <PlaceholderPage title="Rapports" description="Statistiques et tableaux de bord" />
+        </Route>
+        
+        <Route path="/dum/:id">
+          {(params) => (
+            <PlaceholderPage 
+              title={`DUM #${params.id}`} 
+              description="Détails de la déclaration unique de marchandises" 
+            />
+          )}
+        </Route>
+        
+        {/* 404 */}
+        <Route>
+          <div className="flex h-[50vh] items-center justify-center">
+            <div className="text-center">
+              <h1 className="text-4xl font-bold">404</h1>
+              <p className="mt-2 text-muted-foreground">Page non trouvée</p>
+            </div>
+          </div>
+        </Route>
+      </Switch>
+    </SCILayout>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
-function App() {
+function PlaceholderPage({ title, description }: { title: string; description: string }) {
   return (
-    <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
-      </ThemeProvider>
-    </ErrorBoundary>
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-3xl font-bold">{title}</h1>
+        <p className="text-muted-foreground mt-1">{description}</p>
+      </div>
+      <div className="rounded-lg border border-dashed border-border bg-muted/50 p-12 text-center">
+        <p className="text-muted-foreground">
+          Ce module est en cours de développement
+        </p>
+      </div>
+    </div>
   );
 }
 

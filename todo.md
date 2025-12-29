@@ -41,3 +41,6 @@
 
 ## Modifications demandées
 - [x] Désactiver la vérification d'authentification pour accès direct
+
+- [x] Corriger la redirection vers la connexion lors de la navigation
+- [x] Créer un utilisateur fictif pour le mode démo au lieu de null

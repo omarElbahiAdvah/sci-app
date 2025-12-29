@@ -13,9 +13,11 @@ export function useAuth(options?: UseAuthOptions) {
     options ?? {};
   const utils = trpc.useUtils();
 
+  // Mode démo : désactiver complètement la vérification d'authentification
   const meQuery = trpc.auth.me.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
+    enabled: false, // Désactivé pour le mode démo
   });
 
   const logoutMutation = trpc.auth.logout.useMutation({
@@ -42,15 +44,31 @@ export function useAuth(options?: UseAuthOptions) {
   }, [logoutMutation, utils]);
 
   const state = useMemo(() => {
+    // Mode démo : créer un utilisateur fictif
+    const demoUser = {
+      id: 0,
+      openId: "demo",
+      name: "Utilisateur Invité",
+      email: "demo@sci.ma",
+      loginMethod: "demo",
+      role: "admin" as const,
+      organismeId: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      lastSignedIn: new Date(),
+    };
+    
+    const user = meQuery.data ?? demoUser;
+    
     localStorage.setItem(
       "manus-runtime-user-info",
-      JSON.stringify(meQuery.data)
+      JSON.stringify(user)
     );
     return {
-      user: meQuery.data ?? null,
-      loading: meQuery.isLoading || logoutMutation.isPending,
-      error: meQuery.error ?? logoutMutation.error ?? null,
-      isAuthenticated: Boolean(meQuery.data),
+      user,
+      loading: false, // Toujours prêt en mode démo
+      error: null,
+      isAuthenticated: true, // Toujours authentifié en mode démo
     };
   }, [
     meQuery.data,

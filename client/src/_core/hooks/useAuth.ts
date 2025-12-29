@@ -78,7 +78,12 @@ export function useAuth(options?: UseAuthOptions) {
     logoutMutation.isPending,
   ]);
 
+  // Mode démo : désactiver complètement toute redirection
   useEffect(() => {
+    // Ne jamais rediriger en mode démo
+    return;
+    
+    /* Code de redirection désactivé pour le mode démo
     if (!redirectOnUnauthenticated) return;
     if (meQuery.isLoading || logoutMutation.isPending) return;
     if (state.user) return;
@@ -86,6 +91,7 @@ export function useAuth(options?: UseAuthOptions) {
     if (window.location.pathname === redirectPath) return;
 
     window.location.href = redirectPath
+    */
   }, [
     redirectOnUnauthenticated,
     redirectPath,

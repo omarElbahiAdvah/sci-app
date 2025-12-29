@@ -10,7 +10,12 @@ import "./index.css";
 
 const queryClient = new QueryClient();
 
+// Mode démo : désactiver la redirection automatique vers la page de connexion
 const redirectToLoginIfUnauthorized = (error: unknown) => {
+  // Ne jamais rediriger en mode démo
+  return;
+  
+  /* Code de redirection désactivé pour le mode démo
   if (!(error instanceof TRPCClientError)) return;
   if (typeof window === "undefined") return;
 
@@ -19,6 +24,7 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!isUnauthorized) return;
 
   window.location.href = getLoginUrl();
+  */
 };
 
 queryClient.getQueryCache().subscribe(event => {

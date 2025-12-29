@@ -44,3 +44,6 @@
 
 - [x] Corriger la redirection vers la connexion lors de la navigation
 - [x] Créer un utilisateur fictif pour le mode démo au lieu de null
+
+- [x] Désactiver complètement la redirection OAuth vers manus.im
+- [x] Bloquer toute tentative de redirection externe en mode démo

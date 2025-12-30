@@ -49,6 +49,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       roles: ["admin", "agent_cellule", "controleur"],
     },
     {
+      title: "Liste des DUM",
+      href: "/liste-dum",
+      icon: FileText,
+      roles: ["admin", "agent_cellule", "controleur", "importateur"],
+    },
+    {
       title: "Réception DUM",
       href: "/reception",
       icon: FileText,

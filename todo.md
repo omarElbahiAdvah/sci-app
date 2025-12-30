@@ -72,3 +72,12 @@
 - [ ] Implémenter les notifications automatiques (Importateur, Organisme, Douanes)
 - [ ] Ajouter l'intégration PortNet (simulation)
 - [ ] Créer un visualiseur de flux dans l'interface
+
+## Nouvelles fonctionnalités - Recherche et filtrage
+- [x] Barre de recherche globale pour les DUM (numéro, importateur, marchandise)
+- [x] Filtres par statut (en attente, affectée, conforme, non conforme, etc.)
+- [x] Filtre par organisme affecté
+- [x] Filtre par plage de dates
+- [x] Filtre par niveau de risque
+- [x] Bouton pour effacer tous les filtres
+- [x] Compteur de résultats avec indication des filtres actifs

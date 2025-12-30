@@ -1,0 +1,344 @@
+import { useState, useMemo } from "react";
+import { trpc } from "@/lib/trpc";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Link } from "wouter";
+import { Search, Filter, X, Calendar } from "lucide-react";
+
+const statusOptions = [
+  { value: "all", label: "Tous les statuts" },
+  { value: "en_attente", label: "En attente" },
+  { value: "affectee", label: "Affectée" },
+  { value: "controle_documentaire", label: "Contrôle documentaire" },
+  { value: "controle_physique", label: "Contrôle physique" },
+  { value: "controle_analyse", label: "Contrôle analyse" },
+  { value: "conforme", label: "Conforme" },
+  { value: "non_conforme", label: "Non conforme" },
+  { value: "mise_en_conformite", label: "Mise en conformité" },
+  { value: "rejetee", label: "Rejetée" },
+];
+
+const riskLevelOptions = [
+  { value: "all", label: "Tous les niveaux" },
+  { value: "faible", label: "Risque faible" },
+  { value: "moyen", label: "Risque moyen" },
+  { value: "eleve", label: "Risque élevé" },
+];
+
+const getStatusBadgeClass = (statut: string) => {
+  switch (statut) {
+    case "en_attente":
+      return "bg-yellow-100 text-yellow-800 border-yellow-300";
+    case "affectee":
+      return "bg-blue-100 text-blue-800 border-blue-300";
+    case "controle_documentaire":
+    case "controle_physique":
+    case "controle_analyse":
+      return "bg-purple-100 text-purple-800 border-purple-300";
+    case "conforme":
+      return "bg-green-100 text-green-800 border-green-300";
+    case "non_conforme":
+    case "rejetee":
+      return "bg-red-100 text-red-800 border-red-300";
+    case "mise_en_conformite":
+      return "bg-orange-100 text-orange-800 border-orange-300";
+    default:
+      return "bg-gray-100 text-gray-800 border-gray-300";
+  }
+};
+
+const getStatusLabel = (statut: string) => {
+  const option = statusOptions.find(opt => opt.value === statut);
+  return option?.label || statut;
+};
+
+export default function ListeDUM() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [organismeFilter, setOrganismeFilter] = useState("all");
+  const [riskFilter, setRiskFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  const { data: dums, isLoading } = trpc.dums.list.useQuery();
+  const { data: organismes } = trpc.organismes.list.useQuery();
+
+  // Filtrage et recherche
+  const filteredDums = useMemo(() => {
+    if (!dums) return [];
+
+    return dums.filter((dum) => {
+      // Recherche textuelle
+      const searchLower = searchTerm.toLowerCase();
+      const matchesSearch =
+        !searchTerm ||
+        dum.numeroDUM.toLowerCase().includes(searchLower) ||
+        dum.importateurNom.toLowerCase().includes(searchLower) ||
+        dum.descriptionMarchandise.toLowerCase().includes(searchLower) ||
+        dum.codeSH.toLowerCase().includes(searchLower);
+
+      // Filtre par statut
+      const matchesStatus = statusFilter === "all" || dum.statut === statusFilter;
+
+      // Filtre par organisme
+      const matchesOrganisme =
+        organismeFilter === "all" ||
+        (dum.organismeId && dum.organismeId.toString() === organismeFilter);
+
+      // Filtre par niveau de risque
+      const matchesRisk =
+        riskFilter === "all" || dum.niveauRisque === riskFilter;
+
+      // Filtre par date
+      const dumDate = new Date(dum.dateReception);
+      const matchesDateFrom = !dateFrom || dumDate >= new Date(dateFrom);
+      const matchesDateTo = !dateTo || dumDate <= new Date(dateTo);
+
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesOrganisme &&
+        matchesRisk &&
+        matchesDateFrom &&
+        matchesDateTo
+      );
+    });
+  }, [dums, searchTerm, statusFilter, organismeFilter, riskFilter, dateFrom, dateTo]);
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("all");
+    setOrganismeFilter("all");
+    setRiskFilter("all");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  const hasActiveFilters =
+    searchTerm ||
+    statusFilter !== "all" ||
+    organismeFilter !== "all" ||
+    riskFilter !== "all" ||
+    dateFrom ||
+    dateTo;
+
+  if (isLoading) {
+    return (
+      <div className="container py-8">
+        <div className="text-center">Chargement...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container py-8">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold mb-2">Liste des DUM</h1>
+        <p className="text-muted-foreground">
+          Recherchez et filtrez les déclarations uniques de marchandises
+        </p>
+      </div>
+
+      {/* Barre de recherche et filtres */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Recherche et filtres
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {/* Barre de recherche */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Rechercher par numéro DUM, importateur, marchandise, code SH..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+
+            {/* Filtres */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Filtre par statut */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Statut</label>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtre par organisme */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Organisme</label>
+                <Select value={organismeFilter} onValueChange={setOrganismeFilter}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les organismes</SelectItem>
+                    {organismes?.map((org) => (
+                      <SelectItem key={org.id} value={org.id.toString()}>
+                        {org.nom}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtre par niveau de risque */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Niveau de risque</label>
+                <Select value={riskFilter} onValueChange={setRiskFilter}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {riskLevelOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtre par date */}
+              <div>
+                <label className="text-sm font-medium mb-2 block">Période</label>
+                <div className="flex gap-2">
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    className="text-sm"
+                  />
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bouton pour effacer les filtres */}
+            {hasActiveFilters && (
+              <div className="flex justify-end">
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  <X className="h-4 w-4 mr-2" />
+                  Effacer les filtres
+                </Button>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Résultats */}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            Résultats ({filteredDums.length} DUM{filteredDums.length > 1 ? "s" : ""})
+          </CardTitle>
+          <CardDescription>
+            {hasActiveFilters
+              ? `${filteredDums.length} résultat${filteredDums.length > 1 ? "s" : ""} sur ${dums?.length || 0} au total`
+              : `${dums?.length || 0} déclaration${(dums?.length || 0) > 1 ? "s" : ""} enregistrée${(dums?.length || 0) > 1 ? "s" : ""}`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {filteredDums.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <p className="text-lg font-medium mb-2">Aucune DUM trouvée</p>
+              <p className="text-sm">
+                {hasActiveFilters
+                  ? "Essayez de modifier vos critères de recherche"
+                  : "Aucune déclaration enregistrée"}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredDums.map((dum) => (
+                <Link key={dum.id} href={`/dum/${dum.id}`}>
+                  <div className="border rounded-lg p-4 hover:bg-accent/50 transition-colors cursor-pointer">
+                    <div className="flex items-start justify-between mb-3">
+                      <div>
+                        <h3 className="font-semibold text-lg">{dum.numeroDUM}</h3>
+                        <p className="text-sm text-muted-foreground">{dum.importateurNom}</p>
+                      </div>
+                      <Badge className={getStatusBadgeClass(dum.statut)}>
+                        {getStatusLabel(dum.statut)}
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                      <div>
+                        <span className="text-muted-foreground">Marchandise: </span>
+                        <span className="font-medium">{dum.descriptionMarchandise}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Code SH: </span>
+                        <span className="font-medium">{dum.codeSH}</span>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Pays d'origine: </span>
+                        <span className="font-medium">{dum.paysOrigine}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-3 pt-3 border-t">
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          {new Date(dum.dateReception).toLocaleDateString("fr-FR")}
+                        </div>
+                        {dum.niveauRisque && (
+                          <Badge
+                            variant={
+                              dum.niveauRisque === "eleve"
+                                ? "destructive"
+                                : dum.niveauRisque === "moyen"
+                                ? "default"
+                                : "secondary"
+                            }
+                          >
+                            Risque {dum.niveauRisque}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-sm font-medium text-primary">
+                        Voir les détails →
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

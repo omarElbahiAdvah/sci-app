@@ -88,3 +88,13 @@
 - [x] Tri par score de risque
 - [x] Indicateurs visuels de tri (flèches)
 - [x] Combinaison tri + filtres
+
+## Fonctionnalité de pagination
+- [x] Pagination avec navigation entre les pages
+- [x] Sélecteur de nombre d'éléments par page (10, 25, 50)
+- [x] Affichage du nombre total de pages
+- [x] Boutons Précédent/Suivant
+- [x] Numéros de pages cliquables avec ellipses intelligentes
+- [x] Indicateur de page actuelle
+- [x] Scroll automatique en haut de page lors du changement
+- [x] Réinitialisation à la page 1 lors du changement de filtres

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 const statusOptions = [
   { value: "all", label: "Tous les statuts" },
@@ -70,6 +70,8 @@ export default function ListeDUM() {
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] = useState<"date" | "status" | "risk" | null>(null);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const { data: dums, isLoading } = trpc.dums.list.useQuery();
   const { data: organismes } = trpc.organismes.list.useQuery();
@@ -154,6 +156,17 @@ export default function ListeDUM() {
     return filtered;
   }, [dums, searchTerm, statusFilter, organismeFilter, riskFilter, dateFrom, dateTo, sortBy, sortOrder]);
 
+  // Pagination
+  const totalPages = Math.ceil(filteredDums.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedDums = filteredDums.slice(startIndex, endIndex);
+
+  // Réinitialiser à la page 1 quand les filtres changent
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, organismeFilter, riskFilter, dateFrom, dateTo, sortBy, sortOrder]);
+
   const clearFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
@@ -163,6 +176,17 @@ export default function ListeDUM() {
     setDateTo("");
     setSortBy(null);
     setSortOrder("desc");
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleItemsPerPageChange = (value: string) => {
+    setItemsPerPage(Number(value));
+    setCurrentPage(1);
   };
 
   const hasActiveFilters =
@@ -367,7 +391,7 @@ export default function ListeDUM() {
             </div>
           ) : (
             <div className="space-y-4">
-              {filteredDums.map((dum) => (
+              {paginatedDums.map((dum) => (
                 <Link key={dum.id} href={`/dum/${dum.id}`}>
                   <div className="border rounded-lg p-4 hover:bg-accent/50 transition-colors cursor-pointer">
                     <div className="flex items-start justify-between mb-3">
@@ -422,6 +446,83 @@ export default function ListeDUM() {
                   </div>
                 </Link>
               ))}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {filteredDums.length > 0 && (
+            <div className="mt-6 flex items-center justify-between border-t pt-4">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-muted-foreground">Afficher</span>
+                <Select value={itemsPerPage.toString()} onValueChange={handleItemsPerPageChange}>
+                  <SelectTrigger className="w-20">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="text-sm text-muted-foreground">
+                  {startIndex + 1}-{Math.min(endIndex, filteredDums.length)} sur {filteredDums.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage - 1)}
+                  disabled={currentPage === 1}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Précédent
+                </Button>
+
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((page) => {
+                      // Afficher les 3 premières pages, les 3 dernières, et 2 pages autour de la page actuelle
+                      return (
+                        page <= 3 ||
+                        page > totalPages - 3 ||
+                        (page >= currentPage - 1 && page <= currentPage + 1)
+                      );
+                    })
+                    .map((page, index, array) => {
+                      // Ajouter des ellipses si nécessaire
+                      const prevPage = array[index - 1];
+                      const showEllipsis = prevPage && page - prevPage > 1;
+
+                      return (
+                        <div key={page} className="flex items-center gap-1">
+                          {showEllipsis && (
+                            <span className="px-2 text-muted-foreground">...</span>
+                          )}
+                          <Button
+                            variant={currentPage === page ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => handlePageChange(page)}
+                            className="w-10"
+                          >
+                            {page}
+                          </Button>
+                        </div>
+                      );
+                    })}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePageChange(currentPage + 1)}
+                  disabled={currentPage === totalPages}
+                >
+                  Suivant
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

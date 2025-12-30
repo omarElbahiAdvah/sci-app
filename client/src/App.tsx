@@ -2,6 +2,14 @@ import { Route, Switch, Redirect } from "wouter";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { SCILayout } from "@/components/SCILayout";
 import Home from "@/pages/Home";
+import ReceptionDUM from "@/pages/ReceptionDUM";
+import Affectation from "@/pages/Affectation";
+import ControleDocumentaire from "@/pages/ControleDocumentaire";
+import ControlePhysique from "@/pages/ControlePhysique";
+import ControleAnalyse from "@/pages/ControleAnalyse";
+import MiseEnConformite from "@/pages/MiseEnConformite";
+import Organismes from "@/pages/Organismes";
+import Rapports from "@/pages/Rapports";
 
 function App() {
   const { user, loading } = useAuth();
@@ -42,7 +50,15 @@ function App() {
   return (
     <SCILayout>
       <Switch>
-        <Route path="/" component={Home} />
+          <Route path="/" component={Home} />
+          <Route path="/reception-dum" component={ReceptionDUM} />
+          <Route path="/affectation" component={Affectation} />
+          <Route path="/controle-documentaire" component={ControleDocumentaire} />
+          <Route path="/controle-physique" component={ControlePhysique} />
+          <Route path="/controle-analyse" component={ControleAnalyse} />
+          <Route path="/mise-en-conformite" component={MiseEnConformite} />
+          <Route path="/organismes" component={Organismes} />
+          <Route path="/rapports" component={Rapports} />
         
         {/* Routes placeholder - à implémenter */}
         <Route path="/reception">

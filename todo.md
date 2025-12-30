@@ -57,3 +57,8 @@
 - [x] Module Mise en conformité - Gestion des non-conformités
 - [x] Module Organismes - CRUD des organismes de contrôle
 - [x] Module Rapports - Statistiques et tableaux de bord
+
+## Nouvelles fonctionnalités demandées
+- [x] Page de détail DUM avec timeline interactive du workflow
+- [x] Affichage de l'historique complet des actions
+- [x] Navigation depuis la liste des DUM vers la page de détail

@@ -10,6 +10,7 @@ import ControleAnalyse from "@/pages/ControleAnalyse";
 import MiseEnConformite from "@/pages/MiseEnConformite";
 import Organismes from "@/pages/Organismes";
 import Rapports from "@/pages/Rapports";
+import DUMDetail from "@/pages/DUMDetail";
 
 function App() {
   const { user, loading } = useAuth();
@@ -59,6 +60,7 @@ function App() {
           <Route path="/mise-en-conformite" component={MiseEnConformite} />
           <Route path="/organismes" component={Organismes} />
           <Route path="/rapports" component={Rapports} />
+          <Route path="/dum/:id" component={DUMDetail} />
         
         {/* Routes placeholder - à implémenter */}
         <Route path="/reception">

@@ -1,0 +1,353 @@
+import { useRoute } from "wouter";
+import { trpc } from "@/lib/trpc";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { 
+  ArrowLeft, 
+  FileText, 
+  Building2, 
+  MapPin, 
+  Calendar, 
+  DollarSign, 
+  Weight,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  XCircle
+} from "lucide-react";
+import { Link } from "wouter";
+
+const statusConfig = {
+  en_attente: { label: "En attente", color: "bg-yellow-500", icon: Clock },
+  affectee: { label: "Affectée", color: "bg-blue-500", icon: Clock },
+  controle_documentaire: { label: "Contrôle documentaire", color: "bg-purple-500", icon: FileText },
+  controle_physique: { label: "Contrôle physique", color: "bg-indigo-500", icon: Building2 },
+  controle_analyse: { label: "Contrôle analyse", color: "bg-pink-500", icon: FileText },
+  mise_en_conformite: { label: "Mise en conformité", color: "bg-orange-500", icon: AlertCircle },
+  conforme: { label: "Conforme", color: "bg-green-500", icon: CheckCircle2 },
+  non_conforme: { label: "Non conforme", color: "bg-red-500", icon: XCircle },
+  enlevement_conditionne: { label: "Enlèvement conditionné", color: "bg-amber-500", icon: AlertCircle },
+};
+
+export default function DUMDetail() {
+  const [, params] = useRoute("/dum/:id");
+  const dumId = params?.id ? parseInt(params.id) : 0;
+
+  const { data: dum, isLoading } = trpc.dums.getById.useQuery({ id: dumId });
+  const { data: historique } = trpc.dums.historique.useQuery({ dumId });
+  const { data: organismes } = trpc.organismes.list.useQuery();
+
+  const dumHistorique = historique?.sort((a: any, b: any) => 
+    new Date(b.dateAction).getTime() - new Date(a.dateAction).getTime()
+  );
+
+  const organisme = dum?.organismeId ? organismes?.find(o => o.id === dum.organismeId) : null;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <Clock className="h-12 w-12 animate-spin mx-auto mb-4 text-muted-foreground" />
+          <p className="text-muted-foreground">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!dum) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <XCircle className="h-12 w-12 mx-auto mb-4 text-destructive" />
+          <p className="text-xl font-semibold mb-2">DUM non trouvée</p>
+          <Link href="/">
+            <Button variant="outline">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Retour au tableau de bord
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const statusInfo = statusConfig[dum.statut as keyof typeof statusConfig];
+  const StatusIcon = statusInfo.icon;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/">
+            <Button variant="outline" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Retour
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-bold">{dum.numeroDUM}</h1>
+            <p className="text-muted-foreground">Détails de la déclaration</p>
+          </div>
+        </div>
+        <Badge className={`${statusInfo.color} text-white`}>
+          <StatusIcon className="h-4 w-4 mr-2" />
+          {statusInfo.label}
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Informations principales */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Informations générales</CardTitle>
+              <CardDescription>Détails de la déclaration d'importation</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <Building2 className="h-4 w-4" />
+                    Importateur
+                  </div>
+                  <div className="font-semibold">{dum.importateurNom}</div>
+                  <div className="text-sm text-muted-foreground">ICE: {dum.importateurICE || 'N/A'}</div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <FileText className="h-4 w-4" />
+                    Marchandise
+                  </div>
+                  <div className="font-semibold">{dum.descriptionMarchandise}</div>
+                  <div className="text-sm text-muted-foreground">Code SH: {dum.codeSH}</div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <MapPin className="h-4 w-4" />
+                    Origine
+                  </div>
+                  <div className="font-semibold">{dum.paysOrigine}</div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <Calendar className="h-4 w-4" />
+                    Date de réception
+                  </div>
+                  <div className="font-semibold">
+                    {new Date(dum.dateReception).toLocaleDateString('fr-FR', {
+                      day: '2-digit',
+                      month: 'long',
+                      year: 'numeric'
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <Separator />
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <DollarSign className="h-4 w-4" />
+                    Valeur douanière
+                  </div>
+                  <div className="font-semibold text-lg">
+                    {Number(dum.valeurDouaniere).toLocaleString('fr-FR')} MAD
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <Weight className="h-4 w-4" />
+                    Poids
+                  </div>
+                  <div className="font-semibold text-lg">
+                    {dum.poids ? Number(dum.poids).toLocaleString('fr-FR') : 'N/A'} {dum.unite || 'kg'}
+                  </div>
+                </div>
+              </div>
+
+              {dum.scoreRisque && (
+                <>
+                  <Separator />
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-2">Score de risque</div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 bg-secondary rounded-full h-3 overflow-hidden">
+                        <div 
+                          className={`h-full ${
+                            dum.scoreRisque >= 70 ? 'bg-red-500' : 
+                            dum.scoreRisque >= 40 ? 'bg-orange-500' : 
+                            'bg-green-500'
+                          }`}
+                          style={{ width: `${dum.scoreRisque}%` }}
+                        />
+                      </div>
+                      <span className="font-bold text-lg">{dum.scoreRisque}</span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Timeline */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Timeline du workflow</CardTitle>
+              <CardDescription>Progression de la déclaration à travers les étapes de contrôle</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative">
+                {/* Ligne verticale */}
+                <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-border" />
+                
+                <div className="space-y-6">
+                  {dumHistorique && dumHistorique.length > 0 ? (
+                    dumHistorique.map((action: any, index: number) => {
+                      const actionStatusInfo = statusConfig[action.nouveauStatut as keyof typeof statusConfig];
+                      const ActionIcon = actionStatusInfo?.icon || Clock;
+                      
+                      return (
+                        <div key={action.id} className="relative flex gap-4">
+                          {/* Point sur la timeline */}
+                          <div className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full ${actionStatusInfo?.color || 'bg-gray-500'} text-white`}>
+                            <ActionIcon className="h-4 w-4" />
+                          </div>
+                          
+                          {/* Contenu */}
+                          <div className="flex-1 pb-6">
+                            <div className="flex items-start justify-between mb-1">
+                              <div>
+                                <div className="font-semibold">{action.action}</div>
+                                <div className="text-sm text-muted-foreground">
+                                  {actionStatusInfo?.label || action.nouveauStatut}
+                                </div>
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                {new Date(action.dateAction).toLocaleDateString('fr-FR', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                })}
+                              </div>
+                            </div>
+                            {action.details && (
+                              <div className="text-sm text-muted-foreground mt-1 bg-secondary/50 p-2 rounded">
+                                {action.details}
+                              </div>
+                            )}
+                            {action.acteurId && (
+                              <div className="text-xs text-muted-foreground mt-1">
+                                Acteur ID: {action.acteurId}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      Aucun historique disponible
+                    </div>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Sidebar */}
+        <div className="space-y-6">
+          {/* Organisme affecté */}
+          {organisme && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Organisme de contrôle</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <div>
+                    <div className="font-semibold text-lg">{organisme.nom}</div>
+                    <div className="text-sm text-muted-foreground">{organisme.code}</div>
+                  </div>
+                  {organisme.telephone && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Tél:</span> {organisme.telephone}
+                    </div>
+                  )}
+                  {organisme.email && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Email:</span> {organisme.email}
+                    </div>
+                  )}
+                  {organisme.adresse && (
+                    <div className="text-sm">
+                      <span className="text-muted-foreground">Adresse:</span> {organisme.adresse}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Informations complémentaires */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Informations complémentaires</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div>
+                <div className="text-sm text-muted-foreground">Bureau de douane</div>
+                <div className="font-semibold">{dum.bureauDouane}</div>
+              </div>
+              <Separator />
+              <div>
+                <div className="text-sm text-muted-foreground">Lieu de stockage</div>
+                <div className="font-semibold">{dum.lieuStockage}</div>
+              </div>
+              <Separator />
+              <div>
+                <div className="text-sm text-muted-foreground">Créée le</div>
+                <div className="font-semibold">
+                  {new Date(dum.createdAt).toLocaleDateString('fr-FR')}
+                </div>
+              </div>
+              <div>
+                <div className="text-sm text-muted-foreground">Dernière mise à jour</div>
+                <div className="font-semibold">
+                  {new Date(dum.updatedAt).toLocaleDateString('fr-FR')}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Actions rapides */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Button className="w-full" variant="outline">
+                <FileText className="h-4 w-4 mr-2" />
+                Télécharger le rapport
+              </Button>
+              <Button className="w-full" variant="outline">
+                <Building2 className="h-4 w-4 mr-2" />
+                Voir les contrôles
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -15,8 +15,12 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  XCircle
+  XCircle,
+  Shield,
+  RefreshCw
 } from "lucide-react";
+import { useState } from "react";
+import { toast as showToast } from "sonner";
 import { Link } from "wouter";
 
 const statusConfig = {
@@ -38,6 +42,22 @@ export default function DUMDetail() {
   const { data: dum, isLoading } = trpc.dums.getById.useQuery({ id: dumId });
   const { data: historique } = trpc.dums.historique.useQuery({ dumId });
   const { data: organismes } = trpc.organismes.list.useQuery();
+  const [riskEvaluation, setRiskEvaluation] = useState<any>(null);
+
+  
+  const evaluerRisqueMutation = trpc.dums.evaluerRisque.useMutation({
+    onSuccess: (data) => {
+      setRiskEvaluation(data);
+      showToast.success("Évaluation terminée", {
+        description: `Score de risque: ${data.scoreTotal} - ${data.justification}`,
+      });
+    },
+    onError: (error) => {
+      showToast.error("Erreur", {
+        description: error.message,
+      });
+    },
+  });
 
   const dumHistorique = historique?.sort((a: any, b: any) => 
     new Date(b.dateAction).getTime() - new Date(a.dateAction).getTime()
@@ -327,6 +347,68 @@ export default function DUMDetail() {
                   {new Date(dum.updatedAt).toLocaleDateString('fr-FR')}
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Évaluation du risque */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Évaluation du risque
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button 
+                className="w-full" 
+                onClick={() => evaluerRisqueMutation.mutate({ dumId })}
+                disabled={evaluerRisqueMutation.isPending}
+              >
+                {evaluerRisqueMutation.isPending ? (
+                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Shield className="h-4 w-4 mr-2" />
+                )}
+                Évaluer le risque
+              </Button>
+              
+              {riskEvaluation && (
+                <div className="space-y-3 pt-3 border-t">
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Score total</div>
+                    <div className="text-2xl font-bold">{riskEvaluation.scoreTotal}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Niveau de risque</div>
+                    <Badge variant={
+                      riskEvaluation.niveauRisque === 'eleve' ? 'destructive' :
+                      riskEvaluation.niveauRisque === 'moyen' ? 'default' :
+                      'secondary'
+                    }>
+                      {riskEvaluation.niveauRisque.toUpperCase()}
+                    </Badge>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground mb-1">Décision</div>
+                    <div className="text-sm font-semibold">{riskEvaluation.decision.replace(/_/g, ' ')}</div>
+                  </div>
+                  <Separator />
+                  <div>
+                    <div className="text-sm font-semibold mb-2">Règles évaluées</div>
+                    <div className="space-y-2">
+                      {riskEvaluation.evaluations.map((evaluation: any, idx: number) => (
+                        <div key={idx} className="text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium">{evaluation.regle}</span>
+                            <span className="text-muted-foreground">{evaluation.score} pts</span>
+                          </div>
+                          <div className="text-muted-foreground">{evaluation.details}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 

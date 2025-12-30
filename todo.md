@@ -62,3 +62,13 @@
 - [x] Page de détail DUM avec timeline interactive du workflow
 - [x] Affichage de l'historique complet des actions
 - [x] Navigation depuis la liste des DUM vers la page de détail
+
+## Intégration des diagrammes de flux
+- [ ] Implémenter le flux complet conforme (9 étapes)
+- [ ] Implémenter le flux non-conforme avec laboratoire (10 étapes)
+- [x] Améliorer le moteur de règles avec 5 règles d'évaluation
+- [x] Ajouter le calcul automatique du score de risque
+- [x] Intégrer l'évaluation du risque dans la page de détail DUM
+- [ ] Implémenter les notifications automatiques (Importateur, Organisme, Douanes)
+- [ ] Ajouter l'intégration PortNet (simulation)
+- [ ] Créer un visualiseur de flux dans l'interface

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import * as db from "./db";
 import { TRPCError } from "@trpc/server";
+import { evaluerRisque, appliquerReglesMetier } from "./moteur-regles";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -242,6 +243,14 @@ const dumsRouter = router({
     .input(z.object({ limit: z.number().default(10) }))
     .query(async ({ input }) => {
       return await db.getDUMsRecentes(input.limit);
+    }),
+
+  // Moteur de règles et évaluation du risque
+  evaluerRisque: protectedProcedure
+    .input(z.object({ dumId: z.number() }))
+    .mutation(async ({ input }) => {
+      const evaluation = await appliquerReglesMetier(input.dumId);
+      return evaluation;
     }),
 
   historique: protectedProcedure

@@ -81,3 +81,10 @@
 - [x] Filtre par niveau de risque
 - [x] Bouton pour effacer tous les filtres
 - [x] Compteur de résultats avec indication des filtres actifs
+
+## Fonctionnalité de tri
+- [x] Tri par date de réception (ascendant/descendant)
+- [x] Tri par statut
+- [x] Tri par score de risque
+- [x] Indicateurs visuels de tri (flèches)
+- [x] Combinaison tri + filtres

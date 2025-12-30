@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { Search, Filter, X, Calendar } from "lucide-react";
+import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 const statusOptions = [
   { value: "all", label: "Tous les statuts" },
@@ -68,15 +68,29 @@ export default function ListeDUM() {
   const [riskFilter, setRiskFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [sortBy, setSortBy] = useState<"date" | "status" | "risk" | null>(null);
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   const { data: dums, isLoading } = trpc.dums.list.useQuery();
   const { data: organismes } = trpc.organismes.list.useQuery();
 
-  // Filtrage et recherche
+  // Fonction de tri
+  const handleSort = (column: "date" | "status" | "risk") => {
+    if (sortBy === column) {
+      // Inverser l'ordre si on clique sur la même colonne
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      // Nouvelle colonne : tri descendant par défaut
+      setSortBy(column);
+      setSortOrder("desc");
+    }
+  };
+
+  // Filtrage, recherche et tri
   const filteredDums = useMemo(() => {
     if (!dums) return [];
 
-    return dums.filter((dum) => {
+    const filtered = dums.filter((dum) => {
       // Recherche textuelle
       const searchLower = searchTerm.toLowerCase();
       const matchesSearch =
@@ -112,7 +126,33 @@ export default function ListeDUM() {
         matchesDateTo
       );
     });
-  }, [dums, searchTerm, statusFilter, organismeFilter, riskFilter, dateFrom, dateTo]);
+
+    // Tri des résultats
+    if (sortBy) {
+      return [...filtered].sort((a, b) => {
+        let comparison = 0;
+
+        switch (sortBy) {
+          case "date":
+            comparison = new Date(a.dateReception).getTime() - new Date(b.dateReception).getTime();
+            break;
+          case "status":
+            comparison = a.statut.localeCompare(b.statut);
+            break;
+          case "risk":
+            const riskOrder = { eleve: 3, moyen: 2, faible: 1 };
+            const aRisk = a.niveauRisque ? riskOrder[a.niveauRisque as keyof typeof riskOrder] || 0 : 0;
+            const bRisk = b.niveauRisque ? riskOrder[b.niveauRisque as keyof typeof riskOrder] || 0 : 0;
+            comparison = aRisk - bRisk;
+            break;
+        }
+
+        return sortOrder === "asc" ? comparison : -comparison;
+      });
+    }
+
+    return filtered;
+  }, [dums, searchTerm, statusFilter, organismeFilter, riskFilter, dateFrom, dateTo, sortBy, sortOrder]);
 
   const clearFilters = () => {
     setSearchTerm("");
@@ -121,6 +161,8 @@ export default function ListeDUM() {
     setRiskFilter("all");
     setDateFrom("");
     setDateTo("");
+    setSortBy(null);
+    setSortOrder("desc");
   };
 
   const hasActiveFilters =
@@ -129,7 +171,19 @@ export default function ListeDUM() {
     organismeFilter !== "all" ||
     riskFilter !== "all" ||
     dateFrom ||
-    dateTo;
+    dateTo ||
+    sortBy !== null;
+
+  const getSortIcon = (column: "date" | "status" | "risk") => {
+    if (sortBy !== column) {
+      return <ArrowUpDown className="h-4 w-4 ml-1 text-muted-foreground" />;
+    }
+    return sortOrder === "asc" ? (
+      <ArrowUp className="h-4 w-4 ml-1" />
+    ) : (
+      <ArrowDown className="h-4 w-4 ml-1" />
+    );
+  };
 
   if (isLoading) {
     return (
@@ -259,14 +313,47 @@ export default function ListeDUM() {
       {/* Résultats */}
       <Card>
         <CardHeader>
-          <CardTitle>
-            Résultats ({filteredDums.length} DUM{filteredDums.length > 1 ? "s" : ""})
-          </CardTitle>
-          <CardDescription>
-            {hasActiveFilters
-              ? `${filteredDums.length} résultat${filteredDums.length > 1 ? "s" : ""} sur ${dums?.length || 0} au total`
-              : `${dums?.length || 0} déclaration${(dums?.length || 0) > 1 ? "s" : ""} enregistrée${(dums?.length || 0) > 1 ? "s" : ""}`}
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>
+                Résultats ({filteredDums.length} DUM{filteredDums.length > 1 ? "s" : ""})
+              </CardTitle>
+              <CardDescription>
+                {hasActiveFilters
+                  ? `${filteredDums.length} résultat${filteredDums.length > 1 ? "s" : ""} sur ${dums?.length || 0} au total`
+                  : `${dums?.length || 0} déclaration${(dums?.length || 0) > 1 ? "s" : ""} enregistrée${(dums?.length || 0) > 1 ? "s" : ""}`}
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSort("date")}
+                className="flex items-center"
+              >
+                Date
+                {getSortIcon("date")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSort("status")}
+                className="flex items-center"
+              >
+                Statut
+                {getSortIcon("status")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleSort("risk")}
+                className="flex items-center"
+              >
+                Risque
+                {getSortIcon("risk")}
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {filteredDums.length === 0 ? (

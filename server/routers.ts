@@ -343,6 +343,147 @@ const dumsRouter = router({
     .query(({ input }) => {
       return isTransitionAutorisee(input.statutActuel, input.nouveauStatut);
     }),
+
+  // Ajouter un commentaire/note sur une DUM
+  addComment: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      commentaire: z.string().min(1),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: "Commentaire ajouté",
+        description: input.commentaire,
+        userId: ctx.user?.id || 0,
+      });
+      return { success: true };
+    }),
+
+  // Assigner manuellement une DUM à un organisme
+  assignManual: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      organismeId: z.number(),
+      raison: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const dum = await db.getDUMById(input.dumId);
+      if (!dum) throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      
+      await db.updateDUM(input.dumId, {
+        organismeId: input.organismeId,
+        statut: "affectee",
+        dateAffectation: new Date(),
+      });
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: "Assignation manuelle",
+        ancienneValeur: dum.statut,
+        nouvelleValeur: "affectee",
+        description: input.raison || "Assignation manuelle par un agent",
+        userId: ctx.user?.id || 0,
+      });
+      
+      return { success: true };
+    }),
+
+  // Changer la priorité d'une DUM
+  changePriority: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      prioritaire: z.boolean(),
+      raison: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.updateDUM(input.dumId, { prioritaire: input.prioritaire });
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: input.prioritaire ? "Marquée comme prioritaire" : "Priorité retirée",
+        description: input.raison || (input.prioritaire ? "DUM marquée comme urgente" : "Priorité retirée"),
+        userId: ctx.user?.id || 0,
+      });
+      
+      return { success: true };
+    }),
+
+  // Clôturer un dossier
+  closeDossier: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      raison: z.string().min(1),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const dum = await db.getDUMById(input.dumId);
+      if (!dum) throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      
+      await db.updateDUM(input.dumId, { statut: "conforme" });
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: "Dossier clôturé",
+        ancienneValeur: dum.statut,
+        nouvelleValeur: "conforme",
+        description: input.raison,
+        userId: ctx.user?.id || 0,
+      });
+      
+      return { success: true };
+    }),
+
+  // Réouvrir un dossier clôturé
+  reopenDossier: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      raison: z.string().min(1),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const dum = await db.getDUMById(input.dumId);
+      if (!dum) throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      
+      await db.updateDUM(input.dumId, { statut: "en_attente" });
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: "Dossier réouvert",
+        ancienneValeur: dum.statut,
+        nouvelleValeur: "en_attente",
+        description: input.raison,
+        userId: ctx.user?.id || 0,
+      });
+      
+      return { success: true };
+    }),
+
+  // Demander un contrôle supplémentaire
+  requestExtraControl: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      typeControle: z.enum(["documentaire", "physique", "analyse"]),
+      raison: z.string().min(1),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const dum = await db.getDUMById(input.dumId);
+      if (!dum) throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      
+      const nouveauStatut = input.typeControle === "documentaire" ? "controle_documentaire" :
+                           input.typeControle === "physique" ? "controle_physique" : "controle_analyse";
+      
+      await db.updateDUM(input.dumId, { statut: nouveauStatut });
+      
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        action: `Contrôle ${input.typeControle} supplémentaire demandé`,
+        ancienneValeur: dum.statut,
+        nouvelleValeur: nouveauStatut,
+        description: input.raison,
+        userId: ctx.user?.id || 0,
+      });
+      
+      return { success: true };
+    }),
 });
 
 // ============================================================================

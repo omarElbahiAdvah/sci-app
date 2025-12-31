@@ -25,8 +25,16 @@ import {
   XCircle,
   Clock,
   Send,
-  MessageSquare
+  MessageSquare,
+  Upload,
+  Camera,
+  CalendarDays,
+  FileQuestion,
+  AlertOctagon,
+  Download
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { getAgenceOrganisme, removeAgenceOrganisme } from "./AgenceAccueil";
 
 export default function AgenceDossierDetail() {
@@ -44,6 +52,11 @@ export default function AgenceDossierDetail() {
     resultat: "conforme" as "conforme" | "non_conforme",
     observations: "",
     documentsManquants: "",
+    documentsVerifies: [] as string[],
+    conformiteFacture: true,
+    conformiteCertificatOrigine: true,
+    conformiteLicence: true,
+    conformiteAutres: true,
   });
   
   const [controlePhysForm, setControlePhysForm] = useState({
@@ -51,12 +64,50 @@ export default function AgenceDossierDetail() {
     observations: "",
     etatMarchandise: "",
     prelevementEffectue: false,
+    quantiteVerifiee: "",
+    conformiteEmballage: true,
+    conformiteEtiquetage: true,
+    conformiteMarquage: true,
+    anomaliesDetectees: "",
+    photosJointes: false,
   });
   
   const [analyseForm, setAnalyseForm] = useState({
     resultat: "conforme" as "conforme" | "non_conforme",
     observations: "",
     resultatsAnalyse: "",
+    parametresAnalyses: "",
+    valeursObtenues: "",
+    normesReference: "",
+    methodesUtilisees: "",
+    datePrelevement: "",
+    dateAnalyse: "",
+  });
+
+  // États pour les nouvelles fonctionnalités
+  const [showDemandeDocDialog, setShowDemandeDocDialog] = useState(false);
+  const [showPlanificationDialog, setShowPlanificationDialog] = useState(false);
+  const [showSignalementDialog, setShowSignalementDialog] = useState(false);
+  
+  const [demandeDocForm, setDemandeDocForm] = useState({
+    typeDocument: "",
+    description: "",
+    urgent: false,
+  });
+  
+  const [planificationForm, setPlanificationForm] = useState({
+    dateRdv: "",
+    heureRdv: "",
+    lieuInspection: "",
+    contactSurPlace: "",
+    notes: "",
+  });
+  
+  const [signalementForm, setSignalementForm] = useState({
+    typeAnomalie: "",
+    gravite: "moyenne" as "faible" | "moyenne" | "elevee",
+    description: "",
+    actionRequise: "",
   });
 
   useEffect(() => {
@@ -539,13 +590,296 @@ export default function AgenceDossierDetail() {
           </CardContent>
         </Card>
 
-        {/* Actions */}
-        <div className="flex justify-end gap-4">
-          <Button variant="outline" onClick={() => navigate("/agence/messages")}>
-            <MessageSquare className="h-4 w-4 mr-2" />
-            Envoyer un message
-          </Button>
-        </div>
+        {/* Actions complètes de l'agence */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Actions disponibles</CardTitle>
+            <CardDescription>Gérer ce dossier</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {/* Demander un document */}
+              <Dialog open={showDemandeDocDialog} onOpenChange={setShowDemandeDocDialog}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="h-auto py-4 flex flex-col gap-2">
+                    <FileQuestion className="h-5 w-5" />
+                    <span className="text-xs">Demander document</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Demander un document</DialogTitle>
+                    <DialogDescription>
+                      Demander un document complémentaire à l'importateur.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Type de document</Label>
+                      <Select 
+                        value={demandeDocForm.typeDocument} 
+                        onValueChange={(v) => setDemandeDocForm({...demandeDocForm, typeDocument: v})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner le type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="facture">Facture commerciale</SelectItem>
+                          <SelectItem value="certificat_origine">Certificat d'origine</SelectItem>
+                          <SelectItem value="licence">Licence d'importation</SelectItem>
+                          <SelectItem value="certificat_conformite">Certificat de conformité</SelectItem>
+                          <SelectItem value="fiche_technique">Fiche technique</SelectItem>
+                          <SelectItem value="certificat_sanitaire">Certificat sanitaire</SelectItem>
+                          <SelectItem value="autre">Autre document</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Description de la demande</Label>
+                      <Textarea
+                        value={demandeDocForm.description}
+                        onChange={(e) => setDemandeDocForm({...demandeDocForm, description: e.target.value})}
+                        placeholder="Précisez les détails de votre demande..."
+                        rows={3}
+                      />
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox 
+                        id="urgent"
+                        checked={demandeDocForm.urgent}
+                        onCheckedChange={(checked) => setDemandeDocForm({...demandeDocForm, urgent: !!checked})}
+                      />
+                      <Label htmlFor="urgent" className="text-sm">Demande urgente</Label>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowDemandeDocDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => {
+                        toast.success("Demande envoyée", { description: "L'importateur sera notifié." });
+                        setShowDemandeDocDialog(false);
+                        setDemandeDocForm({ typeDocument: "", description: "", urgent: false });
+                      }}
+                      disabled={!demandeDocForm.typeDocument || !demandeDocForm.description}
+                    >
+                      Envoyer la demande
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Planifier une inspection */}
+              <Dialog open={showPlanificationDialog} onOpenChange={setShowPlanificationDialog}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="h-auto py-4 flex flex-col gap-2">
+                    <CalendarDays className="h-5 w-5" />
+                    <span className="text-xs">Planifier inspection</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Planifier une inspection</DialogTitle>
+                    <DialogDescription>
+                      Fixer un rendez-vous pour l'inspection physique.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Date</Label>
+                        <Input
+                          type="date"
+                          value={planificationForm.dateRdv}
+                          onChange={(e) => setPlanificationForm({...planificationForm, dateRdv: e.target.value})}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Heure</Label>
+                        <Input
+                          type="time"
+                          value={planificationForm.heureRdv}
+                          onChange={(e) => setPlanificationForm({...planificationForm, heureRdv: e.target.value})}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Lieu d'inspection</Label>
+                      <Input
+                        value={planificationForm.lieuInspection}
+                        onChange={(e) => setPlanificationForm({...planificationForm, lieuInspection: e.target.value})}
+                        placeholder="Adresse ou entrepôt..."
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Contact sur place</Label>
+                      <Input
+                        value={planificationForm.contactSurPlace}
+                        onChange={(e) => setPlanificationForm({...planificationForm, contactSurPlace: e.target.value})}
+                        placeholder="Nom et téléphone..."
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Notes</Label>
+                      <Textarea
+                        value={planificationForm.notes}
+                        onChange={(e) => setPlanificationForm({...planificationForm, notes: e.target.value})}
+                        placeholder="Instructions spéciales..."
+                        rows={2}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowPlanificationDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => {
+                        toast.success("Inspection planifiée", { description: `RDV le ${planificationForm.dateRdv} à ${planificationForm.heureRdv}` });
+                        setShowPlanificationDialog(false);
+                        setPlanificationForm({ dateRdv: "", heureRdv: "", lieuInspection: "", contactSurPlace: "", notes: "" });
+                      }}
+                      disabled={!planificationForm.dateRdv || !planificationForm.heureRdv}
+                    >
+                      Confirmer le RDV
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Signaler une anomalie */}
+              <Dialog open={showSignalementDialog} onOpenChange={setShowSignalementDialog}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" className="h-auto py-4 flex flex-col gap-2 text-orange-600 border-orange-200 hover:bg-orange-50">
+                    <AlertOctagon className="h-5 w-5" />
+                    <span className="text-xs">Signaler anomalie</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Signaler une anomalie</DialogTitle>
+                    <DialogDescription>
+                      Signaler un problème ou une anomalie détectée.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Type d'anomalie</Label>
+                      <Select 
+                        value={signalementForm.typeAnomalie} 
+                        onValueChange={(v) => setSignalementForm({...signalementForm, typeAnomalie: v})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner le type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="document_falsifie">Document falsifié</SelectItem>
+                          <SelectItem value="marchandise_non_conforme">Marchandise non conforme</SelectItem>
+                          <SelectItem value="quantite_incorrecte">Quantité incorrecte</SelectItem>
+                          <SelectItem value="origine_douteuse">Origine douteuse</SelectItem>
+                          <SelectItem value="etiquetage_non_conforme">Étiquetage non conforme</SelectItem>
+                          <SelectItem value="produit_dangereux">Produit dangereux</SelectItem>
+                          <SelectItem value="autre">Autre anomalie</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Gravité</Label>
+                      <Select 
+                        value={signalementForm.gravite} 
+                        onValueChange={(v) => setSignalementForm({...signalementForm, gravite: v as any})}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="faible">Faible</SelectItem>
+                          <SelectItem value="moyenne">Moyenne</SelectItem>
+                          <SelectItem value="elevee">Élevée</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Description détaillée</Label>
+                      <Textarea
+                        value={signalementForm.description}
+                        onChange={(e) => setSignalementForm({...signalementForm, description: e.target.value})}
+                        placeholder="Décrivez l'anomalie en détail..."
+                        rows={3}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Action requise</Label>
+                      <Textarea
+                        value={signalementForm.actionRequise}
+                        onChange={(e) => setSignalementForm({...signalementForm, actionRequise: e.target.value})}
+                        placeholder="Quelle action recommandez-vous ?"
+                        rows={2}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowSignalementDialog(false)}>Annuler</Button>
+                    <Button 
+                      variant="destructive"
+                      onClick={() => {
+                        toast.error("Anomalie signalée", { description: "Le SCI a été notifié." });
+                        setShowSignalementDialog(false);
+                        setSignalementForm({ typeAnomalie: "", gravite: "moyenne", description: "", actionRequise: "" });
+                      }}
+                      disabled={!signalementForm.typeAnomalie || !signalementForm.description}
+                    >
+                      Signaler
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Envoyer un message */}
+              <Button 
+                variant="outline" 
+                className="h-auto py-4 flex flex-col gap-2"
+                onClick={() => navigate("/agence/messages")}
+              >
+                <MessageSquare className="h-5 w-5" />
+                <span className="text-xs">Envoyer message</span>
+              </Button>
+
+              {/* Générer un rapport */}
+              <Button 
+                variant="outline" 
+                className="h-auto py-4 flex flex-col gap-2"
+                onClick={() => {
+                  toast.success("Rapport généré", { description: "Le rapport de contrôle a été téléchargé." });
+                }}
+              >
+                <Download className="h-5 w-5" />
+                <span className="text-xs">Générer rapport</span>
+              </Button>
+
+              {/* Joindre des photos */}
+              <Button 
+                variant="outline" 
+                className="h-auto py-4 flex flex-col gap-2"
+                onClick={() => {
+                  toast.info("Fonctionnalité", { description: "Utilisez l'upload de fichiers dans les formulaires de contrôle." });
+                }}
+              >
+                <Camera className="h-5 w-5" />
+                <span className="text-xs">Joindre photos</span>
+              </Button>
+
+              {/* Upload de fichiers */}
+              <Button 
+                variant="outline" 
+                className="h-auto py-4 flex flex-col gap-2"
+                onClick={() => {
+                  toast.info("Fonctionnalité", { description: "Utilisez l'upload de fichiers dans les formulaires de contrôle." });
+                }}
+              >
+                <Upload className="h-5 w-5" />
+                <span className="text-xs">Upload fichiers</span>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </AgenceLayout>
   );

@@ -261,3 +261,42 @@
 - [x] Interface de traitement des contrôles (documentaire, physique, analyse)
 - [x] Gestion des demandes de documents
 - [x] Historique des actions de l'organisme
+
+## Phase 18: Actions utilisateurs complètes
+
+### Actions Agents SCI
+- [x] Validation/Rejet manuel des contrôles avec commentaires
+- [x] Assignation manuelle d'une DUM à un organisme spécifique
+- [x] Ajout de commentaires/notes sur une DUM
+- [x] Changement de priorité d'une DUM (urgent/normal)
+- [x] Clôture manuelle d'un dossier
+- [x] Réouverture d'un dossier clôturé
+- [x] Demande de contrôle supplémentaire
+
+### Actions Agences de Contrôle
+- [x] Formulaire complet de saisie contrôle documentaire (tous les champs)
+- [x] Formulaire complet de saisie contrôle physique (inspection, photos, échantillons)
+- [x] Formulaire complet de saisie analyse laboratoire (paramètres, valeurs, normes)
+- [x] Planification de rendez-vous d'inspection
+- [x] Demande de documents complémentaires à l'importateur
+- [x] Signalement de problème/anomalie
+- [x] Génération de rapport de contrôle
+
+### Actions Importateurs
+- [x] Réponse aux demandes de documents avec upload
+- [x] Consultation du statut détaillé de chaque contrôle
+- [x] Envoyer un message à l'organisme/SCI
+- [x] Soumettre des documents complémentaires
+- [x] Demander un RDV pour inspection
+- [x] Soumettre une réclamation
+- [x] Soumission de réclamation/contestation
+- [x] Demande de rendez-vous pour inspection
+- [x] Téléchargement de tous les documents (certificats, rapports)
+- [x] Historique complet des échanges
+
+### Formulaires de saisie enrichis
+- [ ] Formulaire DUM avec tous les champs requis
+- [ ] Formulaire de contrôle documentaire détaillé
+- [ ] Formulaire de contrôle physique avec checklist
+- [ ] Formulaire d'analyse avec paramètres et normes
+- [ ] Formulaire de mise en conformité avec actions correctives

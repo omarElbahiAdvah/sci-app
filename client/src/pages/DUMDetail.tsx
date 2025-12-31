@@ -20,9 +20,21 @@ import {
   RefreshCw,
   User,
   History,
-  ExternalLink
+  ExternalLink,
+  MessageSquare,
+  Edit,
+  Flag,
+  RotateCcw,
+  Send,
+  Plus,
+  Trash2
 } from "lucide-react";
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { toast as showToast } from "sonner";
 import { Link } from "wouter";
 import { generateCertificatConformite, generateRapportControle } from "@/lib/pdfGenerator";
@@ -43,10 +55,27 @@ export default function DUMDetail() {
   const [, params] = useRoute("/dum/:id");
   const dumId = params?.id ? parseInt(params.id) : 0;
 
-  const { data: dum, isLoading } = trpc.dums.getById.useQuery({ id: dumId });
-  const { data: historique } = trpc.dums.historique.useQuery({ dumId });
+  const { data: dum, isLoading, refetch } = trpc.dums.getById.useQuery({ id: dumId });
+  const { data: historique, refetch: refetchHistorique } = trpc.dums.historique.useQuery({ dumId });
   const { data: organismes } = trpc.organismes.list.useQuery();
   const [riskEvaluation, setRiskEvaluation] = useState<any>(null);
+  
+  // États pour les dialogues d'action
+  const [showCommentDialog, setShowCommentDialog] = useState(false);
+  const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [showPriorityDialog, setShowPriorityDialog] = useState(false);
+  const [showCloseDialog, setShowCloseDialog] = useState(false);
+  const [showReopenDialog, setShowReopenDialog] = useState(false);
+  const [showExtraControlDialog, setShowExtraControlDialog] = useState(false);
+  
+  // États pour les formulaires
+  const [commentaire, setCommentaire] = useState("");
+  const [selectedOrganisme, setSelectedOrganisme] = useState<string>("");
+  const [selectedPriority, setSelectedPriority] = useState<string>("");
+  const [closeReason, setCloseReason] = useState("");
+  const [reopenReason, setReopenReason] = useState("");
+  const [extraControlType, setExtraControlType] = useState<string>("");
+  const [extraControlReason, setExtraControlReason] = useState("");
 
   
   const declencherControleMutation = trpc.dums.declencherControle.useMutation({
@@ -77,6 +106,90 @@ export default function DUMDetail() {
     },
   });
   
+  // Mutation pour ajouter un commentaire
+  const addCommentMutation = trpc.dums.addComment.useMutation({
+    onSuccess: () => {
+      showToast.success("Commentaire ajouté");
+      setShowCommentDialog(false);
+      setCommentaire("");
+      refetchHistorique();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
+  // Mutation pour assigner manuellement
+  const assignManualMutation = trpc.dums.assignManual.useMutation({
+    onSuccess: () => {
+      showToast.success("DUM assignée avec succès");
+      setShowAssignDialog(false);
+      setSelectedOrganisme("");
+      refetch();
+      refetchHistorique();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
+  // Mutation pour changer la priorité
+  const changePriorityMutation = trpc.dums.changePriority.useMutation({
+    onSuccess: () => {
+      showToast.success("Priorité modifiée");
+      setShowPriorityDialog(false);
+      setSelectedPriority("");
+      refetch();
+      refetchHistorique();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
+  // Mutation pour clôturer un dossier
+  const closeDossierMutation = trpc.dums.closeDossier.useMutation({
+    onSuccess: () => {
+      showToast.success("Dossier clôturé");
+      setShowCloseDialog(false);
+      setCloseReason("");
+      refetch();
+      refetchHistorique();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
+  // Mutation pour réouvrir un dossier
+  const reopenDossierMutation = trpc.dums.reopenDossier.useMutation({
+    onSuccess: () => {
+      showToast.success("Dossier réouvert");
+      setShowReopenDialog(false);
+      setReopenReason("");
+      refetch();
+      refetchHistorique();
+    },
+    onError: (error: any) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
+  // Mutation pour demander un contrôle supplémentaire
+  const requestExtraControlMutation = trpc.dums.requestExtraControl.useMutation({
+    onSuccess: () => {
+      showToast.success("Contrôle supplémentaire demandé");
+      setShowExtraControlDialog(false);
+      setExtraControlType("");
+      setExtraControlReason("");
+      refetch();
+      refetchHistorique();
+    },
+    onError: (error: any) => {
+      showToast.error("Erreur", { description: error.message });
+    },
+  });
+
   const evaluerRisqueMutation = trpc.dums.evaluerRisque.useMutation({
     onSuccess: (data) => {
       setRiskEvaluation(data);
@@ -623,6 +736,249 @@ export default function DUMDetail() {
                   Le certificat de conformité n'est disponible que pour les DUM conformes.
                 </p>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Actions Agent SCI */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Actions Agent</CardTitle>
+              <CardDescription>Gérer le dossier</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {/* Ajouter un commentaire */}
+              <Dialog open={showCommentDialog} onOpenChange={setShowCommentDialog}>
+                <DialogTrigger asChild>
+                  <Button className="w-full" variant="outline">
+                    <MessageSquare className="h-4 w-4 mr-2" />
+                    Ajouter un commentaire
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Ajouter un commentaire</DialogTitle>
+                    <DialogDescription>
+                      Ce commentaire sera ajouté à l'historique de la DUM.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="commentaire">Commentaire</Label>
+                      <Textarea
+                        id="commentaire"
+                        placeholder="Saisissez votre commentaire..."
+                        value={commentaire}
+                        onChange={(e) => setCommentaire(e.target.value)}
+                        rows={4}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowCommentDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => addCommentMutation.mutate({ dumId, commentaire })}
+                      disabled={!commentaire.trim() || addCommentMutation.isPending}
+                    >
+                      {addCommentMutation.isPending ? "Envoi..." : "Ajouter"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Assigner manuellement */}
+              <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
+                <DialogTrigger asChild>
+                  <Button className="w-full" variant="outline">
+                    <Building2 className="h-4 w-4 mr-2" />
+                    Assigner à un organisme
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Assignation manuelle</DialogTitle>
+                    <DialogDescription>
+                      Sélectionnez l'organisme de contrôle à qui assigner cette DUM.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Organisme</Label>
+                      <Select value={selectedOrganisme} onValueChange={setSelectedOrganisme}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner un organisme" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {organismes?.filter(o => o.actif).map((org) => (
+                            <SelectItem key={org.id} value={org.id.toString()}>
+                              {org.nom} ({org.code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowAssignDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => assignManualMutation.mutate({ 
+                        dumId, 
+                        organismeId: parseInt(selectedOrganisme),
+                        raison: "Assignation manuelle par agent"
+                      })}
+                      disabled={!selectedOrganisme || assignManualMutation.isPending}
+                    >
+                      {assignManualMutation.isPending ? "Assignation..." : "Assigner"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Changer la priorité */}
+              <Button 
+                className="w-full" 
+                variant={dum.prioritaire ? "destructive" : "outline"}
+                onClick={() => changePriorityMutation.mutate({ 
+                  dumId, 
+                  prioritaire: !dum.prioritaire 
+                })}
+                disabled={changePriorityMutation.isPending}
+              >
+                <Flag className="h-4 w-4 mr-2" />
+                {dum.prioritaire ? "Retirer la priorité" : "Marquer comme prioritaire"}
+              </Button>
+
+              {/* Demander un contrôle supplémentaire */}
+              <Dialog open={showExtraControlDialog} onOpenChange={setShowExtraControlDialog}>
+                <DialogTrigger asChild>
+                  <Button className="w-full" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Contrôle supplémentaire
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Demander un contrôle supplémentaire</DialogTitle>
+                    <DialogDescription>
+                      Sélectionnez le type de contrôle à effectuer.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Type de contrôle</Label>
+                      <Select value={extraControlType} onValueChange={setExtraControlType}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Sélectionner le type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="documentaire">Contrôle documentaire</SelectItem>
+                          <SelectItem value="physique">Contrôle physique</SelectItem>
+                          <SelectItem value="analyse">Analyse en laboratoire</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Raison</Label>
+                      <Textarea
+                        placeholder="Justifiez la demande de contrôle supplémentaire..."
+                        value={extraControlReason}
+                        onChange={(e) => setExtraControlReason(e.target.value)}
+                        rows={3}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowExtraControlDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => requestExtraControlMutation.mutate({ 
+                        dumId, 
+                        typeControle: extraControlType as "documentaire" | "physique" | "analyse",
+                        raison: extraControlReason
+                      })}
+                      disabled={!extraControlType || !extraControlReason.trim() || requestExtraControlMutation.isPending}
+                    >
+                      {requestExtraControlMutation.isPending ? "Envoi..." : "Demander"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              {/* Clôturer / Réouvrir */}
+              {dum.statut === 'conforme' || dum.statut === 'non_conforme' ? (
+                <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
+                  <DialogTrigger asChild>
+                    <Button className="w-full" variant="default">
+                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                      Clôturer le dossier
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Clôturer le dossier</DialogTitle>
+                      <DialogDescription>
+                        Cette action marquera le dossier comme terminé.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>Motif de clôture</Label>
+                        <Textarea
+                          placeholder="Indiquez le motif de clôture..."
+                          value={closeReason}
+                          onChange={(e) => setCloseReason(e.target.value)}
+                          rows={3}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowCloseDialog(false)}>Annuler</Button>
+                      <Button 
+                        onClick={() => closeDossierMutation.mutate({ dumId, raison: closeReason })}
+                        disabled={!closeReason.trim() || closeDossierMutation.isPending}
+                      >
+                        {closeDossierMutation.isPending ? "Clôture..." : "Clôturer"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              ) : null}
+
+              {/* Réouvrir un dossier */}
+              <Dialog open={showReopenDialog} onOpenChange={setShowReopenDialog}>
+                <DialogTrigger asChild>
+                  <Button className="w-full" variant="outline">
+                    <RotateCcw className="h-4 w-4 mr-2" />
+                    Réouvrir le dossier
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Réouvrir le dossier</DialogTitle>
+                    <DialogDescription>
+                      Cette action remettra le dossier en attente de traitement.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div className="space-y-2">
+                      <Label>Motif de réouverture</Label>
+                      <Textarea
+                        placeholder="Indiquez le motif de réouverture..."
+                        value={reopenReason}
+                        onChange={(e) => setReopenReason(e.target.value)}
+                        rows={3}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setShowReopenDialog(false)}>Annuler</Button>
+                    <Button 
+                      onClick={() => reopenDossierMutation.mutate({ dumId, raison: reopenReason })}
+                      disabled={!reopenReason.trim() || reopenDossierMutation.isPending}
+                    >
+                      {reopenDossierMutation.isPending ? "Réouverture..." : "Réouvrir"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </CardContent>
           </Card>
         </div>

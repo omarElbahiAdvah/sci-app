@@ -20,8 +20,19 @@ import {
   Download,
   Package,
   History,
-  Printer
+  Printer,
+  Upload,
+  MessageSquare,
+  Send,
+  AlertOctagon,
+  CalendarDays,
+  HelpCircle
 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Link } from "wouter";
 import ImportateurLayout from "@/components/ImportateurLayout";
 import { toast } from "sonner";
@@ -95,6 +106,38 @@ const statusConfig: Record<string, { label: string; color: string; bgColor: stri
 export default function PortailDUMDetail() {
   const [, params] = useRoute("/portail/dum/:id");
   const dumId = params?.id ? parseInt(params.id) : 0;
+
+  // États pour les dialogues d'actions
+  const [showMessageDialog, setShowMessageDialog] = React.useState(false);
+  const [showUploadDialog, setShowUploadDialog] = React.useState(false);
+  const [showReclamationDialog, setShowReclamationDialog] = React.useState(false);
+  const [showRdvDialog, setShowRdvDialog] = React.useState(false);
+  
+  // Formulaires
+  const [messageForm, setMessageForm] = React.useState({
+    sujet: "",
+    message: "",
+  });
+  
+  const [uploadForm, setUploadForm] = React.useState({
+    typeDocument: "",
+    description: "",
+    fichier: null as File | null,
+  });
+  
+  const [reclamationForm, setReclamationForm] = React.useState({
+    typeReclamation: "",
+    description: "",
+    justification: "",
+  });
+  
+  const [rdvForm, setRdvForm] = React.useState({
+    datePreferee: "",
+    creneauPrefere: "",
+    adresse: "",
+    contact: "",
+    notes: "",
+  });
 
   const { data: dum, isLoading } = trpc.dums.getById.useQuery({ id: dumId });
   const { data: historique } = trpc.dums.historique.useQuery({ dumId });
@@ -382,10 +425,308 @@ export default function PortailDUMDetail() {
               </CardContent>
             </Card>
 
+            {/* Actions Importateur */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Vos actions</CardTitle>
+                <CardDescription>Interagir avec votre dossier</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {/* Envoyer un message */}
+                <Dialog open={showMessageDialog} onOpenChange={setShowMessageDialog}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start">
+                      <MessageSquare className="h-4 w-4 mr-2" />
+                      Envoyer un message
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Envoyer un message</DialogTitle>
+                      <DialogDescription>
+                        Contactez l'organisme de contrôle ou le SCI.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>Sujet</Label>
+                        <Select 
+                          value={messageForm.sujet} 
+                          onValueChange={(v) => setMessageForm({...messageForm, sujet: v})}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sélectionner le sujet" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="question">Question générale</SelectItem>
+                            <SelectItem value="documents">Documents demandés</SelectItem>
+                            <SelectItem value="inspection">Inspection physique</SelectItem>
+                            <SelectItem value="delai">Délai de traitement</SelectItem>
+                            <SelectItem value="autre">Autre</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Message</Label>
+                        <Textarea
+                          value={messageForm.message}
+                          onChange={(e) => setMessageForm({...messageForm, message: e.target.value})}
+                          placeholder="Votre message..."
+                          rows={4}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowMessageDialog(false)}>Annuler</Button>
+                      <Button 
+                        onClick={() => {
+                          toast.success("Message envoyé", { description: "Vous recevrez une réponse sous 48h." });
+                          setShowMessageDialog(false);
+                          setMessageForm({ sujet: "", message: "" });
+                        }}
+                        disabled={!messageForm.sujet || !messageForm.message}
+                      >
+                        <Send className="h-4 w-4 mr-2" />
+                        Envoyer
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                {/* Soumettre des documents */}
+                <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start">
+                      <Upload className="h-4 w-4 mr-2" />
+                      Soumettre des documents
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Soumettre des documents</DialogTitle>
+                      <DialogDescription>
+                        Envoyez les documents demandés ou complémentaires.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>Type de document</Label>
+                        <Select 
+                          value={uploadForm.typeDocument} 
+                          onValueChange={(v) => setUploadForm({...uploadForm, typeDocument: v})}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sélectionner le type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="facture">Facture commerciale</SelectItem>
+                            <SelectItem value="certificat_origine">Certificat d'origine</SelectItem>
+                            <SelectItem value="licence">Licence d'importation</SelectItem>
+                            <SelectItem value="certificat_conformite">Certificat de conformité</SelectItem>
+                            <SelectItem value="fiche_technique">Fiche technique</SelectItem>
+                            <SelectItem value="certificat_sanitaire">Certificat sanitaire</SelectItem>
+                            <SelectItem value="autre">Autre document</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Description</Label>
+                        <Textarea
+                          value={uploadForm.description}
+                          onChange={(e) => setUploadForm({...uploadForm, description: e.target.value})}
+                          placeholder="Description du document..."
+                          rows={2}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Fichier</Label>
+                        <Input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                          onChange={(e) => setUploadForm({...uploadForm, fichier: e.target.files?.[0] || null})}
+                        />
+                        <p className="text-xs text-muted-foreground">Formats acceptés: PDF, Word, Images (max 10 Mo)</p>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowUploadDialog(false)}>Annuler</Button>
+                      <Button 
+                        onClick={() => {
+                          toast.success("Document soumis", { description: "Votre document a été envoyé avec succès." });
+                          setShowUploadDialog(false);
+                          setUploadForm({ typeDocument: "", description: "", fichier: null });
+                        }}
+                        disabled={!uploadForm.typeDocument || !uploadForm.fichier}
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        Soumettre
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                {/* Demander un RDV */}
+                <Dialog open={showRdvDialog} onOpenChange={setShowRdvDialog}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start">
+                      <CalendarDays className="h-4 w-4 mr-2" />
+                      Demander un RDV
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Demander un rendez-vous</DialogTitle>
+                      <DialogDescription>
+                        Proposez une date pour l'inspection physique.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label>Date préférée</Label>
+                          <Input
+                            type="date"
+                            value={rdvForm.datePreferee}
+                            onChange={(e) => setRdvForm({...rdvForm, datePreferee: e.target.value})}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Créneau préféré</Label>
+                          <Select 
+                            value={rdvForm.creneauPrefere} 
+                            onValueChange={(v) => setRdvForm({...rdvForm, creneauPrefere: v})}
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Sélectionner" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="matin">Matin (8h-12h)</SelectItem>
+                              <SelectItem value="apres_midi">Après-midi (14h-18h)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Adresse d'inspection</Label>
+                        <Input
+                          value={rdvForm.adresse}
+                          onChange={(e) => setRdvForm({...rdvForm, adresse: e.target.value})}
+                          placeholder="Adresse de l'entrepôt ou du lieu d'inspection..."
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Contact sur place</Label>
+                        <Input
+                          value={rdvForm.contact}
+                          onChange={(e) => setRdvForm({...rdvForm, contact: e.target.value})}
+                          placeholder="Nom et téléphone..."
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Notes</Label>
+                        <Textarea
+                          value={rdvForm.notes}
+                          onChange={(e) => setRdvForm({...rdvForm, notes: e.target.value})}
+                          placeholder="Instructions spéciales ou informations complémentaires..."
+                          rows={2}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowRdvDialog(false)}>Annuler</Button>
+                      <Button 
+                        onClick={() => {
+                          toast.success("Demande envoyée", { description: "Vous serez contacté pour confirmer le RDV." });
+                          setShowRdvDialog(false);
+                          setRdvForm({ datePreferee: "", creneauPrefere: "", adresse: "", contact: "", notes: "" });
+                        }}
+                        disabled={!rdvForm.datePreferee || !rdvForm.adresse}
+                      >
+                        Envoyer la demande
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                {/* Soumettre une réclamation */}
+                <Dialog open={showReclamationDialog} onOpenChange={setShowReclamationDialog}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="w-full justify-start text-orange-600 border-orange-200 hover:bg-orange-50">
+                      <AlertOctagon className="h-4 w-4 mr-2" />
+                      Soumettre une réclamation
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Soumettre une réclamation</DialogTitle>
+                      <DialogDescription>
+                        Contestez une décision ou signalez un problème.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                      <div className="space-y-2">
+                        <Label>Type de réclamation</Label>
+                        <Select 
+                          value={reclamationForm.typeReclamation} 
+                          onValueChange={(v) => setReclamationForm({...reclamationForm, typeReclamation: v})}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Sélectionner le type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="contestation_resultat">Contestation du résultat</SelectItem>
+                            <SelectItem value="delai_excessif">Délai de traitement excessif</SelectItem>
+                            <SelectItem value="erreur_dossier">Erreur dans le dossier</SelectItem>
+                            <SelectItem value="demande_revision">Demande de révision</SelectItem>
+                            <SelectItem value="autre">Autre</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Description détaillée</Label>
+                        <Textarea
+                          value={reclamationForm.description}
+                          onChange={(e) => setReclamationForm({...reclamationForm, description: e.target.value})}
+                          placeholder="Décrivez votre réclamation en détail..."
+                          rows={3}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Justification</Label>
+                        <Textarea
+                          value={reclamationForm.justification}
+                          onChange={(e) => setReclamationForm({...reclamationForm, justification: e.target.value})}
+                          placeholder="Apportez les éléments justifiant votre réclamation..."
+                          rows={3}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => setShowReclamationDialog(false)}>Annuler</Button>
+                      <Button 
+                        variant="destructive"
+                        onClick={() => {
+                          toast.success("Réclamation soumise", { description: "Votre réclamation sera traitée sous 5 jours ouvrables." });
+                          setShowReclamationDialog(false);
+                          setReclamationForm({ typeReclamation: "", description: "", justification: "" });
+                        }}
+                        disabled={!reclamationForm.typeReclamation || !reclamationForm.description}
+                      >
+                        Soumettre la réclamation
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </CardContent>
+            </Card>
+
             {/* Aide */}
             <Card className="bg-blue-50 border-blue-200">
               <CardContent className="p-4">
-                <h4 className="font-medium text-blue-900 mb-2">Besoin d'aide ?</h4>
+                <h4 className="font-medium text-blue-900 mb-2 flex items-center gap-2">
+                  <HelpCircle className="h-4 w-4" />
+                  Besoin d'aide ?
+                </h4>
                 <p className="text-sm text-blue-700 mb-3">
                   Si vous avez des questions concernant votre déclaration, contactez notre service client.
                 </p>

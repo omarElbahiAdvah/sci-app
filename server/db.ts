@@ -76,6 +76,64 @@ export async function getDUMs(filters?: {
   return query;
 }
 
+export async function getDUMsWithCount(filters?: {
+  statut?: string;
+  organismeId?: number;
+  controleurId?: number;
+  prioritaire?: boolean;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const page = filters?.page || 1;
+  const pageSize = filters?.pageSize || 10;
+  const offset = (page - 1) * pageSize;
+  
+  const conditions = [];
+  if (filters?.statut) conditions.push(eq(schema.dums.statut, filters.statut as any));
+  if (filters?.organismeId) conditions.push(eq(schema.dums.organismeId, filters.organismeId));
+  if (filters?.controleurId) conditions.push(eq(schema.dums.controleurId, filters.controleurId));
+  if (filters?.prioritaire !== undefined) conditions.push(eq(schema.dums.prioritaire, filters.prioritaire));
+  if (filters?.search) {
+    conditions.push(
+      or(
+        sql`${schema.dums.numeroDUM} LIKE ${`%${filters.search}%`}`,
+        sql`${schema.dums.importateurNom} LIKE ${`%${filters.search}%`}`,
+        sql`${schema.dums.importateurICE} LIKE ${`%${filters.search}%`}`,
+        sql`${schema.dums.descriptionMarchandise} LIKE ${`%${filters.search}%`}`
+      ) as any
+    );
+  }
+  
+  // Compter le total
+  let countQuery = db.select({ count: count() }).from(schema.dums);
+  if (conditions.length > 0) {
+    countQuery = countQuery.where(and(...conditions)) as any;
+  }
+  const countResult = await countQuery;
+  const total = countResult[0]?.count || 0;
+  
+  // Récupérer les données paginées
+  let dataQuery = db.select().from(schema.dums);
+  if (conditions.length > 0) {
+    dataQuery = dataQuery.where(and(...conditions)) as any;
+  }
+  dataQuery = dataQuery.orderBy(desc(schema.dums.prioritaire), desc(schema.dums.dateReception)) as any;
+  dataQuery = dataQuery.limit(pageSize).offset(offset) as any;
+  
+  const data = await dataQuery;
+  
+  return {
+    data,
+    pagination: {
+      page,
+      pageSize,
+      total,
+      totalPages: Math.ceil(total / pageSize),
+    }
+  };
+}
+
 export async function getDUMById(id: number) {
   const results = await db.select().from(schema.dums).where(eq(schema.dums.id, id));
   return results[0];
@@ -410,4 +468,157 @@ export async function upsertUser(data: {
     } as any);
     return result[0].insertId;
   }
+}
+
+// ============================================================================
+// HELPERS MESSAGES
+// ============================================================================
+
+export async function getMessages(filters?: {
+  dumId?: number;
+  expediteurId?: number;
+  destinataireId?: number;
+  organismeId?: number;
+  lu?: boolean;
+}) {
+  const conditions = [];
+  if (filters?.dumId) conditions.push(eq(schema.messages.dumId, filters.dumId));
+  if (filters?.expediteurId) conditions.push(eq(schema.messages.expediteurId, filters.expediteurId));
+  if (filters?.destinataireId) conditions.push(eq(schema.messages.destinataireId, filters.destinataireId));
+  if (filters?.organismeId) conditions.push(eq(schema.messages.organismeId, filters.organismeId));
+  if (filters?.lu !== undefined) conditions.push(eq(schema.messages.lu, filters.lu));
+  
+  let query = db.select().from(schema.messages);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query.orderBy(desc(schema.messages.dateEnvoi));
+}
+
+export async function getMessageById(id: number) {
+  const results = await db.select().from(schema.messages).where(eq(schema.messages.id, id));
+  return results[0];
+}
+
+export async function getMessagesByDUM(dumId: number) {
+  return db.select().from(schema.messages)
+    .where(eq(schema.messages.dumId, dumId))
+    .orderBy(desc(schema.messages.dateEnvoi));
+}
+
+export async function getMessagesNonLus(userId: number) {
+  return db.select().from(schema.messages)
+    .where(and(
+      eq(schema.messages.destinataireId, userId),
+      eq(schema.messages.lu, false)
+    ))
+    .orderBy(desc(schema.messages.dateEnvoi));
+}
+
+export async function countMessagesNonLus(userId: number): Promise<number> {
+  const result = await db.select({ count: count() }).from(schema.messages)
+    .where(and(
+      eq(schema.messages.destinataireId, userId),
+      eq(schema.messages.lu, false)
+    ));
+  return result[0]?.count || 0;
+}
+
+export async function createMessage(data: schema.InsertMessage) {
+  const result = await db.insert(schema.messages).values(data);
+  return result[0].insertId;
+}
+
+export async function marquerMessageLu(id: number) {
+  await db.update(schema.messages)
+    .set({ lu: true, dateLecture: new Date() })
+    .where(eq(schema.messages.id, id));
+}
+
+export async function marquerMessagesLus(messageIds: number[]) {
+  for (const id of messageIds) {
+    await marquerMessageLu(id);
+  }
+}
+
+// ============================================================================
+// HELPERS DEMANDES DE DOCUMENTS
+// ============================================================================
+
+export async function getDemandesDocuments(filters?: {
+  dumId?: number;
+  organismeId?: number;
+  controleurId?: number;
+  statut?: string;
+}) {
+  const conditions = [];
+  if (filters?.dumId) conditions.push(eq(schema.demandesDocuments.dumId, filters.dumId));
+  if (filters?.organismeId) conditions.push(eq(schema.demandesDocuments.organismeId, filters.organismeId));
+  if (filters?.controleurId) conditions.push(eq(schema.demandesDocuments.controleurId, filters.controleurId));
+  if (filters?.statut) conditions.push(eq(schema.demandesDocuments.statut, filters.statut as any));
+  
+  let query = db.select().from(schema.demandesDocuments);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query.orderBy(desc(schema.demandesDocuments.createdAt));
+}
+
+export async function getDemandeDocumentById(id: number) {
+  const results = await db.select().from(schema.demandesDocuments).where(eq(schema.demandesDocuments.id, id));
+  return results[0];
+}
+
+export async function getDemandesDocumentsByDUM(dumId: number) {
+  return db.select().from(schema.demandesDocuments)
+    .where(eq(schema.demandesDocuments.dumId, dumId))
+    .orderBy(desc(schema.demandesDocuments.createdAt));
+}
+
+export async function getDemandesDocumentsEnAttente(dumId?: number) {
+  const conditions = [eq(schema.demandesDocuments.statut, "en_attente")];
+  if (dumId) conditions.push(eq(schema.demandesDocuments.dumId, dumId));
+  
+  return db.select().from(schema.demandesDocuments)
+    .where(and(...conditions))
+    .orderBy(desc(schema.demandesDocuments.createdAt));
+}
+
+export async function createDemandeDocument(data: schema.InsertDemandeDocument) {
+  const result = await db.insert(schema.demandesDocuments).values(data);
+  return result[0].insertId;
+}
+
+export async function updateDemandeDocument(id: number, data: Partial<schema.InsertDemandeDocument>) {
+  await db.update(schema.demandesDocuments).set(data).where(eq(schema.demandesDocuments.id, id));
+}
+
+export async function repondreDemandeDocument(id: number, documentUrl: string) {
+  await db.update(schema.demandesDocuments)
+    .set({
+      documentUrl,
+      dateReception: new Date(),
+      statut: "recu"
+    })
+    .where(eq(schema.demandesDocuments.id, id));
+}
+
+export async function validerDemandeDocument(id: number, commentaire?: string) {
+  await db.update(schema.demandesDocuments)
+    .set({
+      statut: "valide",
+      commentaireValidation: commentaire
+    })
+    .where(eq(schema.demandesDocuments.id, id));
+}
+
+export async function rejeterDemandeDocument(id: number, motif: string) {
+  await db.update(schema.demandesDocuments)
+    .set({
+      statut: "rejete",
+      commentaireValidation: motif
+    })
+    .where(eq(schema.demandesDocuments.id, id));
 }

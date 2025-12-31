@@ -110,6 +110,26 @@ const dumsRouter = router({
       return await db.getDUMs(filters);
     }),
 
+  listPaginated: protectedProcedure
+    .input(z.object({
+      statut: z.string().optional(),
+      organismeId: z.number().optional(),
+      controleurId: z.number().optional(),
+      prioritaire: z.boolean().optional(),
+      search: z.string().optional(),
+      page: z.number().default(1),
+      pageSize: z.number().default(10),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      let filters = input || {};
+      
+      if (ctx.user.role === "controleur" && ctx.user.organismeId) {
+        filters = { ...filters, organismeId: ctx.user.organismeId };
+      }
+
+      return await db.getDUMsWithCount(filters);
+    }),
+
   getById: protectedProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
@@ -671,6 +691,262 @@ const notificationsRouter = router({
 });
 
 // ============================================================================
+// ROUTER MESSAGES
+// ============================================================================
+
+const messagesRouter = router({
+  list: protectedProcedure
+    .input(z.object({
+      dumId: z.number().optional(),
+      organismeId: z.number().optional(),
+      lu: z.boolean().optional(),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      // Filtrer selon le rôle
+      let filters = input || {};
+      
+      if (ctx.user.role === "controleur" && ctx.user.organismeId) {
+        filters = { ...filters, organismeId: ctx.user.organismeId };
+      }
+
+      return await db.getMessages(filters);
+    }),
+
+  getByDUM: protectedProcedure
+    .input(z.object({ dumId: z.number() }))
+    .query(async ({ input }) => {
+      return await db.getMessagesByDUM(input.dumId);
+    }),
+
+  getNonLus: protectedProcedure.query(async ({ ctx }) => {
+    return await db.getMessagesNonLus(ctx.user.id);
+  }),
+
+  countNonLus: protectedProcedure.query(async ({ ctx }) => {
+    return await db.countMessagesNonLus(ctx.user.id);
+  }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      destinataireType: z.enum(["agent_cellule", "controleur", "importateur", "organisme"]),
+      destinataireId: z.number().optional(),
+      organismeId: z.number().optional(),
+      sujet: z.string(),
+      contenu: z.string(),
+      typeMessage: z.enum(["information", "demande_document", "reponse", "notification", "urgent"]).default("information"),
+      piecesJointes: z.array(z.string()).optional(),
+      demandeDocumentId: z.number().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const expediteurType = ctx.user.role === "admin" ? "agent_cellule" : ctx.user.role as any;
+      
+      const id = await db.createMessage({
+        ...input,
+        expediteurId: ctx.user.id,
+        expediteurType,
+        piecesJointes: input.piecesJointes ? JSON.stringify(input.piecesJointes) : null,
+      } as any);
+
+      // Créer une notification pour le destinataire
+      if (input.destinataireId) {
+        await db.createNotification({
+          userId: input.destinataireId,
+          titre: `Nouveau message: ${input.sujet}`,
+          message: input.contenu.substring(0, 200),
+          type: input.typeMessage === "urgent" ? "warning" : "info",
+          dumId: input.dumId,
+        });
+      }
+
+      // Enregistrer dans l'historique
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Message envoyé",
+        description: `Message: ${input.sujet}`,
+      });
+
+      return { id, success: true };
+    }),
+
+  marquerLu: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      await db.marquerMessageLu(input.id);
+      return { success: true };
+    }),
+
+  marquerPlusieursLus: protectedProcedure
+    .input(z.object({ ids: z.array(z.number()) }))
+    .mutation(async ({ input }) => {
+      await db.marquerMessagesLus(input.ids);
+      return { success: true };
+    }),
+});
+
+// ============================================================================
+// ROUTER DEMANDES DE DOCUMENTS
+// ============================================================================
+
+const demandesDocumentsRouter = router({
+  list: protectedProcedure
+    .input(z.object({
+      dumId: z.number().optional(),
+      organismeId: z.number().optional(),
+      statut: z.string().optional(),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      let filters = input || {};
+      
+      if (ctx.user.role === "controleur" && ctx.user.organismeId) {
+        filters = { ...filters, organismeId: ctx.user.organismeId };
+      }
+
+      return await db.getDemandesDocuments(filters);
+    }),
+
+  getByDUM: protectedProcedure
+    .input(z.object({ dumId: z.number() }))
+    .query(async ({ input }) => {
+      return await db.getDemandesDocumentsByDUM(input.dumId);
+    }),
+
+  getEnAttente: protectedProcedure
+    .input(z.object({ dumId: z.number().optional() }).optional())
+    .query(async ({ input }) => {
+      return await db.getDemandesDocumentsEnAttente(input?.dumId);
+    }),
+
+  create: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      organismeId: z.number(),
+      typeDocument: z.enum([
+        "certificat_origine",
+        "certificat_sanitaire",
+        "certificat_phytosanitaire",
+        "facture_commerciale",
+        "liste_colisage",
+        "certificat_analyse",
+        "autorisation_importation",
+        "autre"
+      ]),
+      description: z.string(),
+      motif: z.string().optional(),
+      dateEcheance: z.date().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule" && ctx.user.role !== "controleur") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      const id = await db.createDemandeDocument({
+        ...input,
+        controleurId: ctx.user.id,
+      } as any);
+
+      // Récupérer la DUM pour envoyer une notification
+      const dum = await db.getDUMById(input.dumId);
+      if (dum) {
+        // Envoyer un message à l'importateur
+        await db.createMessage({
+          dumId: input.dumId,
+          expediteurId: ctx.user.id,
+          expediteurType: "controleur",
+          destinataireType: "importateur",
+          organismeId: input.organismeId,
+          sujet: `Demande de document: ${input.typeDocument.replace(/_/g, " ")}`,
+          contenu: input.description,
+          typeMessage: "demande_document",
+        } as any);
+      }
+
+      // Enregistrer dans l'historique
+      await db.createHistoriqueAction({
+        dumId: input.dumId,
+        userId: ctx.user.id,
+        action: "Demande de document",
+        description: `Document demandé: ${input.typeDocument}`,
+      });
+
+      return { id, success: true };
+    }),
+
+  repondre: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      documentUrl: z.string(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await db.repondreDemandeDocument(input.id, input.documentUrl);
+
+      const demande = await db.getDemandeDocumentById(input.id);
+      if (demande) {
+        // Enregistrer dans l'historique
+        await db.createHistoriqueAction({
+          dumId: demande.dumId,
+          userId: ctx.user.id,
+          action: "Réponse demande document",
+          description: `Document fourni: ${demande.typeDocument}`,
+        });
+      }
+
+      return { success: true };
+    }),
+
+  valider: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      commentaire: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule" && ctx.user.role !== "controleur") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      await db.validerDemandeDocument(input.id, input.commentaire);
+
+      const demande = await db.getDemandeDocumentById(input.id);
+      if (demande) {
+        await db.createHistoriqueAction({
+          dumId: demande.dumId,
+          userId: ctx.user.id,
+          action: "Document validé",
+          description: `Document ${demande.typeDocument} validé`,
+        });
+      }
+
+      return { success: true };
+    }),
+
+  rejeter: protectedProcedure
+    .input(z.object({
+      id: z.number(),
+      motif: z.string(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule" && ctx.user.role !== "controleur") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès refusé" });
+      }
+
+      await db.rejeterDemandeDocument(input.id, input.motif);
+
+      const demande = await db.getDemandeDocumentById(input.id);
+      if (demande) {
+        await db.createHistoriqueAction({
+          dumId: demande.dumId,
+          userId: ctx.user.id,
+          action: "Document rejeté",
+          description: `Document ${demande.typeDocument} rejeté: ${input.motif}`,
+        });
+      }
+
+      return { success: true };
+    }),
+});
+
+// ============================================================================
 // ROUTER PRINCIPAL
 // ============================================================================
 
@@ -693,6 +969,8 @@ export const appRouter = router({
   controlesAnalyse: controlesAnalyseRouter,
   misesEnConformite: misesEnConformiteRouter,
   notifications: notificationsRouter,
+  messages: messagesRouter,
+  demandesDocuments: demandesDocumentsRouter,
   pdf: router({
     controleDocumentaire: protectedProcedure
       .input(z.object({ id: z.number() }))

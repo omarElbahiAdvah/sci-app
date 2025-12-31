@@ -12,6 +12,7 @@ import Organismes from "@/pages/Organismes";
 import Rapports from "./pages/Rapports";
 import Recherche from "./pages/Recherche";
 import Historique from "./pages/Historique";
+import Communication from "./pages/Communication";
 import PortNetSimulation from "./pages/PortNetSimulation";
 import DUMDetail from "@/pages/DUMDetail";
 import ListeDUM from "@/pages/ListeDUM";
@@ -71,6 +72,7 @@ function App() {
           <Route path="/rapports" component={Rapports} />
           <Route path="/recherche" component={Recherche} />
           <Route path="/historique" component={Historique} />
+              <Route path="/communication" component={Communication} />
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />
           <Route path="/liste-dum" component={ListeDUM} />

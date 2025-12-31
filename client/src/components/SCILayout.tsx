@@ -26,6 +26,7 @@ import {
   Network,
   Search,
   History,
+  MessageSquare,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -106,6 +107,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       title: "Historique",
       href: "/historique",
       icon: History,
+      roles: ["admin", "agent_cellule", "controleur"],
+    },
+    {
+      title: "Communication",
+      href: "/communication",
+      icon: MessageSquare,
       roles: ["admin", "agent_cellule", "controleur"],
     },
     {

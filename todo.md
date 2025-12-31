@@ -216,3 +216,25 @@
 - [x] Identifier les 10 erreurs TypeScript/compilation
 - [x] Corriger toutes les erreurs identifiées
 - [x] Vérifier que l'application fonctionne correctement
+
+## Phase 16: Tests, Pagination et Communication
+
+### Tests du portail importateurs
+- [x] Tester la page d'accueil du portail (/portail)
+- [x] Tester la page Mes DUM (/portail/mes-dum)
+- [x] Tester la page Recherche (/portail/recherche)
+- [x] Tester la page Documents (/portail/documents)
+- [x] Tester la page Détail DUM (/portail/dum/:id)
+
+### Optimisation des performances
+- [x] Ajouter la pagination côté serveur pour la liste des DUM (endpoint listPaginated ajouté)
+- [x] Pagination côté client déjà implémentée dans ListeDUM
+- [x] Pagination côté client déjà implémentée dans les modules de contrôle
+
+### Module de communication avec les agences
+- [x] Créer la table messages dans le schéma
+- [x] Créer le router pour les messages
+- [x] Page de messagerie intégrée
+- [x] Demandes de documents complémentaires
+- [x] Notifications pour nouveaux messages
+- [x] Historique des échanges par DUM

@@ -320,3 +320,92 @@ export const notifications = mysqlTable("notifications", {
 
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = typeof notifications.$inferInsert;
+
+// ============================================================================
+// MESSAGES ET COMMUNICATION
+// ============================================================================
+
+export const messages = mysqlTable("messages", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(), // Référence à la DUM concernée
+  expediteurId: int("expediteurId").notNull(), // Utilisateur qui envoie
+  expediteurType: mysqlEnum("expediteurType", ["agent_cellule", "controleur", "importateur"]).notNull(),
+  destinataireType: mysqlEnum("destinataireType", ["agent_cellule", "controleur", "importateur", "organisme"]).notNull(),
+  destinataireId: int("destinataireId"), // ID de l'utilisateur ou organisme destinataire
+  organismeId: int("organismeId"), // Organisme concerné (si applicable)
+  
+  sujet: varchar("sujet", { length: 255 }).notNull(),
+  contenu: text("contenu").notNull(),
+  typeMessage: mysqlEnum("typeMessage", [
+    "information",
+    "demande_document",
+    "reponse",
+    "notification",
+    "urgent"
+  ]).default("information").notNull(),
+  
+  // Pièces jointes (URLs stockées en JSON)
+  piecesJointes: json("piecesJointes"),
+  
+  // Statut du message
+  lu: boolean("lu").default(false).notNull(),
+  dateEnvoi: timestamp("dateEnvoi").defaultNow().notNull(),
+  dateLecture: timestamp("dateLecture"),
+  
+  // Pour les demandes de documents
+  demandeDocumentId: int("demandeDocumentId"), // Référence à une demande si c'est une réponse
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = typeof messages.$inferInsert;
+
+// ============================================================================
+// DEMANDES DE DOCUMENTS COMPLÉMENTAIRES
+// ============================================================================
+
+export const demandesDocuments = mysqlTable("demandes_documents", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  organismeId: int("organismeId").notNull(),
+  controleurId: int("controleurId").notNull(),
+  
+  // Type de document demandé
+  typeDocument: mysqlEnum("typeDocument", [
+    "certificat_origine",
+    "certificat_sanitaire",
+    "certificat_phytosanitaire",
+    "facture_commerciale",
+    "liste_colisage",
+    "certificat_analyse",
+    "autorisation_importation",
+    "autre"
+  ]).notNull(),
+  
+  description: text("description").notNull(),
+  motif: text("motif"), // Pourquoi ce document est demandé
+  
+  // Délai de réponse
+  dateEcheance: timestamp("dateEcheance"),
+  
+  // Statut de la demande
+  statut: mysqlEnum("statut", [
+    "en_attente",
+    "recu",
+    "valide",
+    "rejete",
+    "expire"
+  ]).default("en_attente").notNull(),
+  
+  // Document fourni
+  documentUrl: text("documentUrl"),
+  dateReception: timestamp("dateReception"),
+  commentaireValidation: text("commentaireValidation"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DemandeDocument = typeof demandesDocuments.$inferSelect;
+export type InsertDemandeDocument = typeof demandesDocuments.$inferInsert;

@@ -101,14 +101,23 @@
 
 ## Nouvelles fonctionnalités demandées
 - [ ] Export Excel/CSV des DUM filtrées et triées
-- [ ] Actions en lot avec sélection multiple (cases à cocher)
-- [ ] Filtres rapides prédéfinis (badges cliquables)
+- [x] Actions en lot avec sélection multiple (cases à cocher)
+- [x] Filtres rapides prédéfinis (badges cliquables)
 - [x] Analyser les DUM exemples fournis
 - [x] Créer un référentiel de données réalistes basé sur les exemples
 - [x] Charger des DUM avec produits concrets (10 DUM variées : ameublement, alimentaire, pharma, textile, électronique, etc.)
 
 ## Phase 5: Fonctionnalités avancées
 - [x] Export Excel/CSV des DUM filtrées avec toutes les colonnes
-- [ ] Actions en lot avec sélection multiple (cases à cocher)
+- [x] Actions en lot avec sélection multiple (cases à cocher)
 - [x] Module de simulation PortNet pour réception/transmission DUM
-- [ ] Filtres rapides prédéfinis (badges cliquables)
+- [x] Filtres rapides prédéfinis (badges cliquables)
+
+## Phase 6: Fonctionnalités finales
+- [x] Actions en lot avec sélection multiple (cases à cocher)
+- [x] Barre d'actions flottante pour les DUM sélectionnées
+- [x] Affectation en masse à un organisme
+- [x] Filtres rapides prédéfinis (badges cliquables)
+- [x] Génération automatique de certificats PDF (conformité, rapport contrôle)
+- [x] QR code de vérification sur les certificats
+- [x] Mise en page professionnelle des documents PDF

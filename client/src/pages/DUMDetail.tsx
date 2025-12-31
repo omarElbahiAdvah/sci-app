@@ -22,6 +22,7 @@ import {
 import { useState } from "react";
 import { toast as showToast } from "sonner";
 import { Link } from "wouter";
+import { generateCertificatConformite, generateRapportControle } from "@/lib/pdfGenerator";
 
 const statusConfig = {
   en_attente: { label: "En attente", color: "bg-yellow-500", icon: Clock },
@@ -415,17 +416,68 @@ export default function DUMDetail() {
           {/* Actions rapides */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Actions</CardTitle>
+              <CardTitle className="text-lg">Documents officiels</CardTitle>
+              <CardDescription>Générer les certificats et rapports PDF</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button className="w-full" variant="outline">
+              <Button 
+                className="w-full" 
+                variant="default"
+                onClick={() => {
+                  generateCertificatConformite({
+                    numeroDUM: dum.numeroDUM,
+                    importateurNom: dum.importateurNom,
+                    importateurICE: dum.importateurICE || undefined,
+                    descriptionMarchandise: dum.descriptionMarchandise,
+                    codeSH: dum.codeSH,
+                    paysOrigine: dum.paysOrigine,
+                    valeurDouaniere: Number(dum.valeurDouaniere),
+                    poids: dum.poids ? Number(dum.poids) : undefined,
+                    unite: dum.unite || undefined,
+                    statut: dum.statut,
+                    dateReception: new Date(dum.dateReception),
+                    organisme: organisme ? { nom: organisme.nom, code: organisme.code } : undefined,
+                  });
+                  showToast.success("Certificat généré", {
+                    description: "Le certificat de conformité a été téléchargé"
+                  });
+                }}
+                disabled={dum.statut !== 'conforme'}
+              >
+                <CheckCircle2 className="h-4 w-4 mr-2" />
+                Certificat de conformité
+              </Button>
+              <Button 
+                className="w-full" 
+                variant="outline"
+                onClick={() => {
+                  generateRapportControle({
+                    numeroDUM: dum.numeroDUM,
+                    importateurNom: dum.importateurNom,
+                    importateurICE: dum.importateurICE || undefined,
+                    descriptionMarchandise: dum.descriptionMarchandise,
+                    codeSH: dum.codeSH,
+                    paysOrigine: dum.paysOrigine,
+                    valeurDouaniere: Number(dum.valeurDouaniere),
+                    poids: dum.poids ? Number(dum.poids) : undefined,
+                    unite: dum.unite || undefined,
+                    statut: dum.statut,
+                    dateReception: new Date(dum.dateReception),
+                    organisme: organisme ? { nom: organisme.nom, code: organisme.code } : undefined,
+                  });
+                  showToast.success("Rapport généré", {
+                    description: "Le rapport de contrôle a été téléchargé"
+                  });
+                }}
+              >
                 <FileText className="h-4 w-4 mr-2" />
-                Télécharger le rapport
+                Rapport de contrôle
               </Button>
-              <Button className="w-full" variant="outline">
-                <Building2 className="h-4 w-4 mr-2" />
-                Voir les contrôles
-              </Button>
+              {dum.statut !== 'conforme' && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Le certificat de conformité n'est disponible que pour les DUM conformes.
+                </p>
+              )}
             </CardContent>
           </Card>
         </div>

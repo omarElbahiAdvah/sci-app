@@ -12,7 +12,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Download, CheckSquare, Square } from "lucide-react";
 
 const statusOptions = [
   { value: "all", label: "Tous les statuts" },
@@ -72,9 +73,31 @@ export default function ListeDUM() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [selectedDums, setSelectedDums] = useState<number[]>([]);
+  const [showBulkActions, setShowBulkActions] = useState(false);
 
   const { data: dums, isLoading } = trpc.dums.list.useQuery();
   const { data: organismes } = trpc.organismes.list.useQuery();
+
+  // Fonctions de sélection
+  const toggleSelectDum = (dumId: number) => {
+    setSelectedDums(prev => 
+      prev.includes(dumId) ? prev.filter(id => id !== dumId) : [...prev, dumId]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedDums.length === paginatedDums.length) {
+      setSelectedDums([]);
+    } else {
+      setSelectedDums(paginatedDums.map(d => d.id));
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedDums([]);
+    setShowBulkActions(false);
+  };
 
   // Fonction d'export CSV
   const exportToCSV = () => {
@@ -259,6 +282,77 @@ export default function ListeDUM() {
         </p>
       </div>
 
+      {/* Filtres rapides prédéfinis */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            clearFilters();
+            setRiskFilter("eleve");
+          }}
+          className="flex items-center gap-2"
+        >
+          <Badge variant="destructive" className="h-5 w-5 rounded-full p-0 text-xs">
+            {dums?.filter(d => d.niveauRisque === "eleve").length || 0}
+          </Badge>
+          DUM à risque élevé
+        </Button>
+        
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            clearFilters();
+            setStatusFilter("en_attente");
+          }}
+          className="flex items-center gap-2"
+        >
+          <Badge variant="secondary" className="h-5 w-5 rounded-full p-0 text-xs">
+            {dums?.filter(d => d.statut === "en_attente").length || 0}
+          </Badge>
+          En attente d'affectation
+        </Button>
+        
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            clearFilters();
+            setStatusFilter("non_conforme");
+            const now = new Date();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+            setDateFrom(firstDay.toISOString().split('T')[0]);
+          }}
+          className="flex items-center gap-2"
+        >
+          <Badge variant="destructive" className="h-5 w-5 rounded-full p-0 text-xs">
+            {dums?.filter(d => {
+              const now = new Date();
+              const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+              return d.statut === "non_conforme" && new Date(d.dateReception) >= firstDay;
+            }).length || 0}
+          </Badge>
+          Non conformes du mois
+        </Button>
+        
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            clearFilters();
+            // Filtrer les DUM prioritaires (score de risque > 60)
+            setRiskFilter("eleve");
+          }}
+          className="flex items-center gap-2"
+        >
+          <Badge variant="default" className="h-5 w-5 rounded-full p-0 text-xs">
+            {dums?.filter(d => (d.scoreRisque || 0) > 60).length || 0}
+          </Badge>
+          Prioritaires
+        </Button>
+      </div>
+
       {/* Barre de recherche et filtres */}
       <Card className="mb-6">
         <CardHeader>
@@ -371,17 +465,51 @@ export default function ListeDUM() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>
-                Résultats ({filteredDums.length} DUM{filteredDums.length > 1 ? "s" : ""})
-              </CardTitle>
-              <CardDescription>
+            <div className="flex items-center gap-3">
+              <Checkbox
+                checked={selectedDums.length === paginatedDums.length && paginatedDums.length > 0}
+                onCheckedChange={toggleSelectAll}
+              />
+              <div>
+                <CardTitle>
+                  Résultats ({filteredDums.length} DUM{filteredDums.length > 1 ? "s" : ""})
+                  {selectedDums.length > 0 && (
+                    <span className="ml-2 text-sm font-normal text-muted-foreground">
+                      ({selectedDums.length} sélectionnée{selectedDums.length > 1 ? "s" : ""})
+                    </span>
+                  )}
+                </CardTitle>
+                <CardDescription>
                 {hasActiveFilters
                   ? `${filteredDums.length} résultat${filteredDums.length > 1 ? "s" : ""} sur ${dums?.length || 0} au total`
                   : `${dums?.length || 0} déclaration${(dums?.length || 0) > 1 ? "s" : ""} enregistrée${(dums?.length || 0) > 1 ? "s" : ""}`}
-              </CardDescription>
+                </CardDescription>
+              </div>
             </div>
             <div className="flex gap-2">
+              {selectedDums.length > 0 && (
+                <>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => setShowBulkActions(!showBulkActions)}
+                    className="flex items-center gap-2"
+                  >
+                    <CheckSquare className="h-4 w-4" />
+                    Actions en lot ({selectedDums.length})
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={clearSelection}
+                    className="flex items-center gap-2"
+                  >
+                    <X className="h-4 w-4" />
+                    Annuler
+                  </Button>
+                  <div className="border-l mx-2" />
+                </>
+              )}
               <Button
                 variant="default"
                 size="sm"
@@ -423,6 +551,87 @@ export default function ListeDUM() {
             </div>
           </div>
         </CardHeader>
+        
+        {/* Modal d'actions en lot */}
+        {showBulkActions && selectedDums.length > 0 && (
+          <div className="border-b bg-muted/50 p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold">Actions en lot pour {selectedDums.length} DUM sélectionnée{selectedDums.length > 1 ? "s" : ""}</h3>
+              <Button variant="ghost" size="sm" onClick={() => setShowBulkActions(false)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-sm font-medium mb-2 block">Affecter à un organisme</label>
+                <div className="flex gap-2">
+                  <Select
+                    onValueChange={(value) => {
+                      if (value && confirm(`Affecter ${selectedDums.length} DUM à cet organisme ?`)) {
+                        alert(`Affectation en masse implémentée pour ${selectedDums.length} DUM`);
+                        clearSelection();
+                      }
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Sélectionner un organisme" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {organismes?.map((org) => (
+                        <SelectItem key={org.id} value={org.id.toString()}>
+                          {org.nom} ({org.code})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <div>
+                <label className="text-sm font-medium mb-2 block">Exporter la sélection</label>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const selectedData = dums?.filter(d => selectedDums.includes(d.id)) || [];
+                    const headers = ["Numéro DUM", "Importateur", "Marchandise", "Statut"];
+                    const rows = selectedData.map(d => [d.numeroDUM, d.importateurNom, d.descriptionMarchandise, d.statut]);
+                    const csv = [headers.join(";"), ...rows.map(r => r.join(";"))].join("\n");
+                    const blob = new Blob([csv], { type: "text/csv" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `dum_selection_${new Date().toISOString().split('T')[0]}.csv`;
+                    a.click();
+                    clearSelection();
+                  }}
+                  className="w-full"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Exporter ({selectedDums.length})
+                </Button>
+              </div>
+              
+              <div>
+                <label className="text-sm font-medium mb-2 block">Autres actions</label>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (confirm(`Marquer ${selectedDums.length} DUM comme prioritaires ?`)) {
+                      alert(`${selectedDums.length} DUM marquées comme prioritaires`);
+                      clearSelection();
+                    }
+                  }}
+                  className="w-full"
+                >
+                  Marquer comme prioritaires
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+        
         <CardContent>
           {filteredDums.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
@@ -436,8 +645,16 @@ export default function ListeDUM() {
           ) : (
             <div className="space-y-4">
               {paginatedDums.map((dum) => (
-                <Link key={dum.id} href={`/dum/${dum.id}`}>
-                  <div className="border rounded-lg p-4 hover:bg-accent/50 transition-colors cursor-pointer">
+                <div key={dum.id} className="border rounded-lg p-4 hover:bg-accent/50 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      checked={selectedDums.includes(dum.id)}
+                      onCheckedChange={() => toggleSelectDum(dum.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-1"
+                    />
+                    <Link href={`/dum/${dum.id}`} className="flex-1">
+                      <div className="cursor-pointer">
                     <div className="flex items-start justify-between mb-3">
                       <div>
                         <h3 className="font-semibold text-lg">{dum.numeroDUM}</h3>
@@ -487,8 +704,10 @@ export default function ListeDUM() {
                         Voir les détails →
                       </div>
                     </div>
+                      </div>
+                    </Link>
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           )}

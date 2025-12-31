@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Link } from "wouter";
-import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Filter, X, Calendar, ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Download } from "lucide-react";
 
 const statusOptions = [
   { value: "all", label: "Tous les statuts" },
@@ -75,6 +75,39 @@ export default function ListeDUM() {
 
   const { data: dums, isLoading } = trpc.dums.list.useQuery();
   const { data: organismes } = trpc.organismes.list.useQuery();
+
+  // Fonction d'export CSV
+  const exportToCSV = () => {
+    const headers = ["Numéro DUM", "Importateur", "ICE", "Marchandise", "Code SH", "Pays", "Valeur (MAD)", "Poids", "Unité", "Statut", "Organisme", "Score Risque", "Niveau Risque", "Date Réception", "Bureau Douane"];
+    const rows = filteredDums.map(dum => [
+      dum.numeroDUM,
+      dum.importateurNom,
+      dum.importateurICE || "",
+      dum.descriptionMarchandise,
+      dum.codeSH,
+      dum.paysOrigine,
+      dum.valeurDouaniere || "",
+      dum.poids || "",
+      dum.unite || "",
+      getStatusLabel(dum.statut),
+      organismes?.find(o => o.id === dum.organismeId)?.code || "",
+      dum.scoreRisque || 0,
+      dum.niveauRisque || "",
+      new Date(dum.dateReception).toLocaleDateString("fr-FR"),
+      dum.bureauDouane || ""
+    ]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+    ].join("\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `DUM_Export_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+  };
 
   // Fonction de tri
   const handleSort = (column: "date" | "status" | "risk") => {
@@ -349,6 +382,17 @@ export default function ListeDUM() {
               </CardDescription>
             </div>
             <div className="flex gap-2">
+              <Button
+                variant="default"
+                size="sm"
+                onClick={exportToCSV}
+                className="flex items-center gap-2"
+                disabled={filteredDums.length === 0}
+              >
+                <Download className="h-4 w-4" />
+                Exporter CSV
+              </Button>
+              <div className="border-l mx-2" />
               <Button
                 variant="outline"
                 size="sm"

@@ -106,3 +106,9 @@
 - [x] Analyser les DUM exemples fournis
 - [x] Créer un référentiel de données réalistes basé sur les exemples
 - [x] Charger des DUM avec produits concrets (10 DUM variées : ameublement, alimentaire, pharma, textile, électronique, etc.)
+
+## Phase 5: Fonctionnalités avancées
+- [x] Export Excel/CSV des DUM filtrées avec toutes les colonnes
+- [ ] Actions en lot avec sélection multiple (cases à cocher)
+- [x] Module de simulation PortNet pour réception/transmission DUM
+- [ ] Filtres rapides prédéfinis (badges cliquables)

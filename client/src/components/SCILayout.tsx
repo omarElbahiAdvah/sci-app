@@ -23,6 +23,7 @@ import {
   LogOut,
   Home,
   Settings,
+  Network,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -100,6 +101,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       title: "Rapports",
       href: "/rapports",
       icon: BarChart3,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "PortNet",
+      href: "/portnet",
+      icon: Network,
       roles: ["admin", "agent_cellule"],
     },
   ];

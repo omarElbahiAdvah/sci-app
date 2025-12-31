@@ -98,3 +98,11 @@
 - [x] Indicateur de page actuelle
 - [x] Scroll automatique en haut de page lors du changement
 - [x] Réinitialisation à la page 1 lors du changement de filtres
+
+## Nouvelles fonctionnalités demandées
+- [ ] Export Excel/CSV des DUM filtrées et triées
+- [ ] Actions en lot avec sélection multiple (cases à cocher)
+- [ ] Filtres rapides prédéfinis (badges cliquables)
+- [x] Analyser les DUM exemples fournis
+- [x] Créer un référentiel de données réalistes basé sur les exemples
+- [x] Charger des DUM avec produits concrets (10 DUM variées : ameublement, alimentaire, pharma, textile, électronique, etc.)

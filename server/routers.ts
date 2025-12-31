@@ -7,6 +7,8 @@ import { declencherControleAutomatique, transitionnerStatut, traiterResultatCont
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
+import { generateControleDocumentairePDF, generateControlePhysiquePDF, generateControleAnalysePDF } from "./pdf";
+import { envoyerEmailAffectation, envoyerEmailResultatControle, envoyerEmailMiseEnConformite, envoyerEmailValidationConformite } from "./email";
 
 /**
  * Procédures tRPC pour le système SCI
@@ -204,12 +206,19 @@ const dumsRouter = router({
       await db.affecterDUM(input.dumId, input.organismeId, input.modeAffectation);
       
       const dum = await db.getDUMById(input.dumId);
+      const organisme = await db.getOrganismeById(input.organismeId);
+      
       await db.createHistoriqueAction({
         dumId: input.dumId,
         userId: ctx.user.id,
         action: "Affectation DUM",
         description: `DUM affectée à l'organisme ${input.organismeId} (mode: ${input.modeAffectation})`,
       });
+
+      // Envoyer notification email
+      if (dum && organisme) {
+        await envoyerEmailAffectation(dum, organisme);
+      }
 
       return { success: true };
     }),
@@ -577,6 +586,12 @@ const misesEnConformiteRouter = router({
 
       await db.updateDUM(input.dumId, { statut: "mise_en_conformite" });
 
+      // Envoyer notification email
+      const dum = await db.getDUMById(input.dumId);
+      if (dum) {
+        await envoyerEmailMiseEnConformite(dum, input);
+      }
+
       return { id, success: true };
     }),
 
@@ -678,6 +693,59 @@ export const appRouter = router({
   controlesAnalyse: controlesAnalyseRouter,
   misesEnConformite: misesEnConformiteRouter,
   notifications: notificationsRouter,
+  pdf: router({
+    controleDocumentaire: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const controle = await db.getControleDocumentaireById(input.id);
+        if (!controle) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+        }
+        const dum = await db.getDUMById(controle.dumId);
+        if (!dum) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+        }
+        const pdfBuffer = await generateControleDocumentairePDF(controle, dum);
+        return {
+          pdf: Buffer.from(pdfBuffer).toString('base64'),
+          filename: `controle-documentaire-${controle.id}.pdf`,
+        };
+      }),
+    controlePhysique: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const controle = await db.getControlePhysiqueById(input.id);
+        if (!controle) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+        }
+        const dum = await db.getDUMById(controle.dumId);
+        if (!dum) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+        }
+        const pdfBuffer = await generateControlePhysiquePDF(controle, dum);
+        return {
+          pdf: Buffer.from(pdfBuffer).toString('base64'),
+          filename: `controle-physique-${controle.id}.pdf`,
+        };
+      }),
+    controleAnalyse: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        const controle = await db.getControleAnalyseById(input.id);
+        if (!controle) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Contrôle non trouvé" });
+        }
+        const dum = await db.getDUMById(controle.dumId);
+        if (!dum) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+        }
+        const pdfBuffer = await generateControleAnalysePDF(controle, dum);
+        return {
+          pdf: Buffer.from(pdfBuffer).toString('base64'),
+          filename: `controle-analyse-${controle.id}.pdf`,
+        };
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

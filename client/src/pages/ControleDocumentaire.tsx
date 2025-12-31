@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FileCheck, Search, Filter, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { FileCheck, Search, Filter, CheckCircle2, XCircle, Clock, Download } from "lucide-react";
 import { toast as showToast } from "sonner";
 
 export default function ControleDocumentaire() {
@@ -115,6 +115,35 @@ export default function ControleDocumentaire() {
 
   const getDumInfo = (dumId: number) => {
     return dums?.find(d => d.id === dumId);
+  };
+
+  const exportPDFMutation = trpc.pdf.controleDocumentaire.useMutation({
+    onSuccess: (data) => {
+      // Convertir base64 en blob et télécharger
+      const byteCharacters = atob(data.pdf);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = data.filename;
+      link.click();
+      window.URL.revokeObjectURL(url);
+      showToast.success("PDF généré avec succès");
+    },
+    onError: (error) => {
+      showToast.error("Erreur lors de la génération du PDF", {
+        description: error.message,
+      });
+    },
+  });
+
+  const handleExportPDF = (id: number) => {
+    exportPDFMutation.mutate({ id });
   };
 
   return (
@@ -251,6 +280,17 @@ export default function ControleDocumentaire() {
                         >
                           Voir DUM
                         </Button>
+                        {controle.statut === "termine" && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleExportPDF(controle.id)}
+                            disabled={exportPDFMutation.isPending}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            PDF
+                          </Button>
+                        )}
                         {controle.statut === "en_cours" && (
                           <Button
                             size="sm"

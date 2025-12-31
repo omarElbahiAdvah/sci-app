@@ -121,3 +121,12 @@
 - [x] Génération automatique de certificats PDF (conformité, rapport contrôle)
 - [x] QR code de vérification sur les certificats
 - [x] Mise en page professionnelle des documents PDF
+
+## Phase 7: Workflow automatisé complet
+- [x] Transitions automatiques de statut basées sur les résultats de contrôle
+- [x] Déclenchement automatique du type de contrôle selon le score de risque
+- [x] Notifications automatiques à chaque changement d'état (logs console)
+- [x] Système de règles de transition configurable
+- [x] Historique automatique des transitions
+- [x] Interface utilisateur pour déclencher le workflow
+- [x] Boutons de résultat de contrôle (conforme/non conforme/échantillon)

@@ -3,6 +3,7 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import * as db from "./db";
 import { TRPCError } from "@trpc/server";
 import { evaluerRisque, appliquerReglesMetier } from "./moteur-regles";
+import { declencherControleAutomatique, transitionnerStatut, traiterResultatControle, getTransitionsPossibles, isTransitionAutorisee } from "./workflow-engine";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
@@ -257,6 +258,59 @@ const dumsRouter = router({
     .input(z.object({ dumId: z.number() }))
     .query(async ({ input }) => {
       return await db.getHistoriqueDUM(input.dumId);
+    }),
+  
+  // Workflow automatisé
+  declencherControle: protectedProcedure
+    .input(z.object({ dumId: z.number() }))
+    .mutation(async ({ input }) => {
+      const nouveauStatut = await declencherControleAutomatique(input.dumId);
+      return { success: true, nouveauStatut };
+    }),
+  
+  transitionner: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      nouveauStatut: z.string(),
+      action: z.string().optional(),
+      details: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await transitionnerStatut(input.dumId, input.nouveauStatut, {
+        action: input.action,
+        details: input.details,
+        acteurId: ctx.user?.id,
+      });
+      return { success: true };
+    }),
+  
+  traiterControle: protectedProcedure
+    .input(z.object({
+      dumId: z.number(),
+      typeControle: z.enum(["documentaire", "physique", "analyse"]),
+      resultat: z.enum(["conforme", "non_conforme", "echantillon_preleve"]),
+      details: z.string().optional(),
+      observations: z.string().optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      await traiterResultatControle(input.dumId, input.typeControle, input.resultat, {
+        details: input.details,
+        controleurId: ctx.user?.id,
+        observations: input.observations,
+      });
+      return { success: true };
+    }),
+  
+  getTransitions: protectedProcedure
+    .input(z.object({ statutActuel: z.string() }))
+    .query(({ input }) => {
+      return getTransitionsPossibles(input.statutActuel);
+    }),
+  
+  verifierTransition: protectedProcedure
+    .input(z.object({ statutActuel: z.string(), nouveauStatut: z.string() }))
+    .query(({ input }) => {
+      return isTransitionAutorisee(input.statutActuel, input.nouveauStatut);
     }),
 });
 

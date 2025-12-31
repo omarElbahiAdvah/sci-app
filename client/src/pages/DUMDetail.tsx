@@ -46,6 +46,34 @@ export default function DUMDetail() {
   const [riskEvaluation, setRiskEvaluation] = useState<any>(null);
 
   
+  const declencherControleMutation = trpc.dums.declencherControle.useMutation({
+    onSuccess: (data) => {
+      showToast.success("Contrôle déclenché", {
+        description: `Transition automatique vers: ${data.nouveauStatut}`,
+      });
+      window.location.reload();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", {
+        description: error.message,
+      });
+    },
+  });
+  
+  const traiterControleMutation = trpc.dums.traiterControle.useMutation({
+    onSuccess: () => {
+      showToast.success("Contrôle traité", {
+        description: "Le résultat du contrôle a été enregistré",
+      });
+      window.location.reload();
+    },
+    onError: (error) => {
+      showToast.error("Erreur", {
+        description: error.message,
+      });
+    },
+  });
+  
   const evaluerRisqueMutation = trpc.dums.evaluerRisque.useMutation({
     onSuccess: (data) => {
       setRiskEvaluation(data);
@@ -412,6 +440,99 @@ export default function DUMDetail() {
               )}
             </CardContent>
           </Card>
+
+          {/* Workflow automatisé */}
+          {dum.statut === 'affectee' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Workflow automatisé</CardTitle>
+                <CardDescription>Déclencher automatiquement le contrôle approprié</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button 
+                  className="w-full" 
+                  onClick={() => declencherControleMutation.mutate({ dumId })}
+                  disabled={declencherControleMutation.isPending}
+                >
+                  {declencherControleMutation.isPending ? (
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                  )}
+                  Déclencher le contrôle automatique
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Le type de contrôle sera déterminé automatiquement selon le score de risque
+                </p>
+              </CardContent>
+            </Card>
+          )}
+          
+          {/* Actions de contrôle */}
+          {(dum.statut === 'controle_documentaire' || dum.statut === 'controle_physique' || dum.statut === 'controle_analyse') && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Résultat du contrôle</CardTitle>
+                <CardDescription>Enregistrer le résultat et passer à l'étape suivante</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button 
+                  className="w-full" 
+                  variant="default"
+                  onClick={() => {
+                    const typeControle = dum.statut === 'controle_documentaire' ? 'documentaire' :
+                                       dum.statut === 'controle_physique' ? 'physique' : 'analyse';
+                    traiterControleMutation.mutate({
+                      dumId,
+                      typeControle,
+                      resultat: 'conforme',
+                      details: 'Contrôle conforme',
+                    });
+                  }}
+                  disabled={traiterControleMutation.isPending}
+                >
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                  Marquer comme CONFORME
+                </Button>
+                <Button 
+                  className="w-full" 
+                  variant="destructive"
+                  onClick={() => {
+                    const typeControle = dum.statut === 'controle_documentaire' ? 'documentaire' :
+                                       dum.statut === 'controle_physique' ? 'physique' : 'analyse';
+                    traiterControleMutation.mutate({
+                      dumId,
+                      typeControle,
+                      resultat: 'non_conforme',
+                      details: 'Contrôle non conforme',
+                    });
+                  }}
+                  disabled={traiterControleMutation.isPending}
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Marquer comme NON CONFORME
+                </Button>
+                {dum.statut === 'controle_physique' && (
+                  <Button 
+                    className="w-full" 
+                    variant="outline"
+                    onClick={() => {
+                      traiterControleMutation.mutate({
+                        dumId,
+                        typeControle: 'physique',
+                        resultat: 'echantillon_preleve',
+                        details: 'Échantillon prélevé pour analyse en laboratoire',
+                      });
+                    }}
+                    disabled={traiterControleMutation.isPending}
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Échantillon prélevé → Analyse
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {/* Actions rapides */}
           <Card>

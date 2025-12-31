@@ -17,7 +17,10 @@ import {
   AlertCircle,
   XCircle,
   Shield,
-  RefreshCw
+  RefreshCw,
+  User,
+  History,
+  ExternalLink
 } from "lucide-react";
 import { useState } from "react";
 import { toast as showToast } from "sonner";
@@ -247,11 +250,22 @@ export default function DUMDetail() {
             </CardContent>
           </Card>
 
-          {/* Timeline */}
+          {/* Timeline améliorée */}
           <Card>
-            <CardHeader>
-              <CardTitle>Timeline du workflow</CardTitle>
-              <CardDescription>Progression de la déclaration à travers les étapes de contrôle</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <History className="h-5 w-5" />
+                  Timeline du workflow
+                </CardTitle>
+                <CardDescription>Progression de la déclaration à travers les étapes de contrôle</CardDescription>
+              </div>
+              <Link href={`/historique?dum=${dumId}`}>
+                <Button variant="outline" size="sm">
+                  <ExternalLink className="h-4 w-4 mr-2" />
+                  Historique complet
+                </Button>
+              </Link>
             </CardHeader>
             <CardContent>
               <div className="relative">
@@ -267,7 +281,7 @@ export default function DUMDetail() {
                       return (
                         <div key={action.id} className="relative flex gap-4">
                           {/* Point sur la timeline */}
-                          <div className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full ${actionStatusInfo?.color || 'bg-gray-500'} text-white`}>
+                          <div className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full ${actionStatusInfo?.color || 'bg-gray-500'} text-white shadow-md`}>
                             <ActionIcon className="h-4 w-4" />
                           </div>
                           
@@ -280,23 +294,31 @@ export default function DUMDetail() {
                                   {actionStatusInfo?.label || action.nouveauStatut}
                                 </div>
                               </div>
-                              <div className="text-sm text-muted-foreground">
-                                {new Date(action.dateAction).toLocaleDateString('fr-FR', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                  hour: '2-digit',
-                                  minute: '2-digit'
-                                })}
+                              <div className="text-right">
+                                <div className="text-sm font-medium">
+                                  {new Date(action.dateAction).toLocaleDateString('fr-FR', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  {new Date(action.dateAction).toLocaleTimeString('fr-FR', {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })}
+                                </div>
                               </div>
                             </div>
                             {action.details && (
-                              <div className="text-sm text-muted-foreground mt-1 bg-secondary/50 p-2 rounded">
+                              <div className="text-sm text-muted-foreground mt-2 bg-secondary/50 p-3 rounded-lg border">
                                 {action.details}
                               </div>
                             )}
                             {action.acteurId && (
-                              <div className="text-xs text-muted-foreground mt-1">
-                                Acteur ID: {action.acteurId}
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-2">
+                                <User className="h-3 w-3" />
+                                <span>Utilisateur #{action.acteurId}</span>
                               </div>
                             )}
                           </div>
@@ -305,7 +327,9 @@ export default function DUMDetail() {
                     })
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
-                      Aucun historique disponible
+                      <History className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p>Aucun historique disponible</p>
+                      <p className="text-sm mt-1">Les actions sur cette DUM apparaîtront ici</p>
                     </div>
                   )}
                 </div>

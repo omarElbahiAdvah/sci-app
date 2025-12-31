@@ -194,3 +194,11 @@
 - [x] Tableau de bord temps réel : Alertes visuelles pour DUM urgentes
 - [x] Tableau de bord temps réel : Indicateurs de délais dépassés
 - [x] Tableau de bord temps réel : Notifications en temps réel
+
+## Phase 13: Module de traçabilité complète
+- [x] Traçabilité : Page Historique avec timeline visuelle
+- [x] Traçabilité : Affichage horodatage précis de chaque action
+- [x] Traçabilité : Affichage utilisateur responsable de chaque action
+- [x] Traçabilité : Commentaires et observations pour chaque étape
+- [x] Traçabilité : Filtrage par DUM et par période
+- [x] Traçabilité : Intégration dans la page de détail DUM

@@ -9,6 +9,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { generateControleDocumentairePDF, generateControlePhysiquePDF, generateControleAnalysePDF } from "./pdf";
 import { envoyerEmailAffectation, envoyerEmailResultatControle, envoyerEmailMiseEnConformite, envoyerEmailValidationConformite } from "./email";
+import { authenticateImportateur, registerImportateur, verifyImportateurToken } from "./auth-importateur";
+import { storagePut } from "./storage";
 
 /**
  * Procédures tRPC pour le système SCI
@@ -947,6 +949,86 @@ const demandesDocumentsRouter = router({
 });
 
 // ============================================================================
+// ROUTER IMPORTATEURS (AUTHENTIFICATION SÉPARÉE)
+// ============================================================================
+
+const importateursRouter = router({
+  // Connexion importateur
+  login: publicProcedure
+    .input(z.object({
+      ice: z.string().min(1, "ICE requis"),
+      password: z.string().min(1, "Mot de passe requis"),
+    }))
+    .mutation(async ({ input }) => {
+      const result = await authenticateImportateur(input.ice, input.password);
+      if (!result.success) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: result.error });
+      }
+      return result;
+    }),
+
+  // Inscription importateur
+  register: publicProcedure
+    .input(z.object({
+      ice: z.string().min(1, "ICE requis"),
+      raisonSociale: z.string().min(1, "Raison sociale requise"),
+      email: z.string().email().optional(),
+      telephone: z.string().optional(),
+      adresse: z.string().optional(),
+      password: z.string().min(6, "Mot de passe minimum 6 caractères"),
+    }))
+    .mutation(async ({ input }) => {
+      const result = await registerImportateur(input);
+      if (!result.success) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      }
+      return result;
+    }),
+
+  // Vérifier le token importateur
+  verifyToken: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .query(({ input }) => {
+      const decoded = verifyImportateurToken(input.token);
+      if (!decoded) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Token invalide ou expiré" });
+      }
+      return decoded;
+    }),
+
+  // Récupérer les DUM de l'importateur connecté
+  mesDUM: publicProcedure
+    .input(z.object({ token: z.string() }))
+    .query(async ({ input }) => {
+      const decoded = verifyImportateurToken(input.token);
+      if (!decoded) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Token invalide" });
+      }
+      return await db.getDUMsByImportateurICE(decoded.ice);
+    }),
+
+  // Récupérer le détail d'une DUM (vérifier que l'importateur est propriétaire)
+  getDUM: publicProcedure
+    .input(z.object({ token: z.string(), dumId: z.number() }))
+    .query(async ({ input }) => {
+      const decoded = verifyImportateurToken(input.token);
+      if (!decoded) {
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Token invalide" });
+      }
+      const dum = await db.getDUMById(input.dumId);
+      if (!dum || dum.importateurICE !== decoded.ice) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+      }
+      return dum;
+    }),
+
+  // Liste des importateurs (admin)
+  list: protectedProcedure.query(async () => {
+    return await db.getImportateurs();
+  }),
+});
+
+// ============================================================================
 // ROUTER PRINCIPAL
 // ============================================================================
 
@@ -971,6 +1053,7 @@ export const appRouter = router({
   notifications: notificationsRouter,
   messages: messagesRouter,
   demandesDocuments: demandesDocumentsRouter,
+  importateurs: importateursRouter,
   pdf: router({
     controleDocumentaire: protectedProcedure
       .input(z.object({ id: z.number() }))
@@ -1021,6 +1104,32 @@ export const appRouter = router({
         return {
           pdf: Buffer.from(pdfBuffer).toString('base64'),
           filename: `controle-analyse-${controle.id}.pdf`,
+        };
+      }),
+  }),
+  // Router pour l'upload de fichiers
+  upload: router({
+    // Upload d'un fichier (base64)
+    file: protectedProcedure
+      .input(z.object({
+        filename: z.string(),
+        contentType: z.string(),
+        data: z.string(), // Base64
+        folder: z.string().optional(), // Dossier de destination
+      }))
+      .mutation(async ({ input }) => {
+        const buffer = Buffer.from(input.data, 'base64');
+        const folder = input.folder || 'uploads';
+        const timestamp = Date.now();
+        const randomSuffix = Math.random().toString(36).substring(2, 8);
+        const safeFilename = input.filename.replace(/[^a-zA-Z0-9.-]/g, '_');
+        const key = `${folder}/${timestamp}-${randomSuffix}-${safeFilename}`;
+        
+        const result = await storagePut(key, buffer, input.contentType);
+        return {
+          key: result.key,
+          url: result.url,
+          filename: input.filename,
         };
       }),
   }),

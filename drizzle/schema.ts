@@ -25,6 +25,27 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
 // ============================================================================
+// IMPORTATEURS (AUTHENTIFICATION SÉPARÉE)
+// ============================================================================
+
+export const importateurs = mysqlTable("importateurs", {
+  id: int("id").autoincrement().primaryKey(),
+  ice: varchar("ice", { length: 50 }).notNull().unique(),
+  raisonSociale: varchar("raisonSociale", { length: 255 }).notNull(),
+  email: varchar("email", { length: 320 }),
+  telephone: varchar("telephone", { length: 50 }),
+  adresse: text("adresse"),
+  passwordHash: varchar("passwordHash", { length: 255 }).notNull(),
+  actif: boolean("actif").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  lastLogin: timestamp("lastLogin"),
+});
+
+export type Importateur = typeof importateurs.$inferSelect;
+export type InsertImportateur = typeof importateurs.$inferInsert;
+
+// ============================================================================
 // ORGANISMES DE CONTRÔLE
 // ============================================================================
 

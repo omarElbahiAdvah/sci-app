@@ -21,6 +21,11 @@ import PortailMesDUM from "@/pages/portail/PortailMesDUM";
 import PortailDUMDetail from "@/pages/portail/PortailDUMDetail";
 import PortailRecherche from "@/pages/portail/PortailRecherche";
 import PortailDocuments from "@/pages/portail/PortailDocuments";
+import PortailLogin from "@/pages/portail/PortailLogin";
+import AgenceLogin from "@/pages/agence/AgenceLogin";
+import AgenceAccueil from "@/pages/agence/AgenceAccueil";
+import AgenceDossiers from "@/pages/agence/AgenceDossiers";
+import AgenceDossierDetail from "@/pages/agence/AgenceDossierDetail";
 
 function App() {
   const { user, loading } = useAuth();
@@ -78,12 +83,19 @@ function App() {
           <Route path="/liste-dum" component={ListeDUM} />
           
           {/* Portail Importateurs */}
+          <Route path="/portail/login" component={PortailLogin} />
           <Route path="/portail" component={PortailAccueil} />
           <Route path="/portail/mes-dum" component={PortailMesDUM} />
           <Route path="/portail/dum/:id" component={PortailDUMDetail} />
           <Route path="/portail/recherche" component={PortailRecherche} />
           <Route path="/portail/documents" component={PortailDocuments} />
           <Route path="/portail/historique" component={PortailMesDUM} />
+          
+          {/* Portail Agences de Contrôle */}
+          <Route path="/agence/login" component={AgenceLogin} />
+          <Route path="/agence" component={AgenceAccueil} />
+          <Route path="/agence/dossiers" component={AgenceDossiers} />
+          <Route path="/agence/dossiers/:id" component={AgenceDossierDetail} />
         
         {/* Routes placeholder - à implémenter */}
         <Route path="/reception">

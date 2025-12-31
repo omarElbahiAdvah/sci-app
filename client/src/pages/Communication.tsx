@@ -24,7 +24,10 @@ import {
   MailOpen,
   Paperclip,
   Plus,
-  RefreshCw
+  RefreshCw,
+  Upload,
+  X,
+  Loader2
 } from "lucide-react";
 
 const typeDocumentLabels: Record<string, string> = {
@@ -106,6 +109,47 @@ export default function Communication() {
     motif: "",
     organismeId: "",
   });
+
+  // Upload de fichiers
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [attachedFiles, setAttachedFiles] = useState<Array<{url: string; filename: string}>>([]);
+  const uploadMutation = trpc.upload.file.useMutation();
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Vérifier la taille (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      toast({ title: "Erreur", description: "Le fichier ne doit pas dépasser 10 Mo", variant: "destructive" });
+      return;
+    }
+
+    setUploadingFile(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64 = (reader.result as string).split(',')[1];
+        const result = await uploadMutation.mutateAsync({
+          filename: file.name,
+          contentType: file.type,
+          data: base64,
+          folder: 'messages',
+        });
+        setAttachedFiles(prev => [...prev, { url: result.url, filename: result.filename }]);
+        toast({ title: "Fichier ajouté", description: `${file.name} a été téléchargé` });
+      };
+      reader.readAsDataURL(file);
+    } catch (error) {
+      toast({ title: "Erreur", description: "Erreur lors de l'upload du fichier", variant: "destructive" });
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const removeAttachedFile = (index: number) => {
+    setAttachedFiles(prev => prev.filter((_, i) => i !== index));
+  };
 
   // Queries
   const { data: messages, isLoading: loadingMessages, refetch: refetchMessages } = trpc.messages.list.useQuery();
@@ -324,6 +368,38 @@ export default function Communication() {
                     placeholder="Contenu du message..."
                     rows={4}
                   />
+                </div>
+                {/* Upload de pièces jointes */}
+                <div className="space-y-2">
+                  <Label>Pièces jointes</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="file"
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile}
+                      className="flex-1"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.gif"
+                    />
+                    {uploadingFile && <Loader2 className="h-4 w-4 animate-spin" />}
+                  </div>
+                  {attachedFiles.length > 0 && (
+                    <div className="space-y-1 mt-2">
+                      {attachedFiles.map((file, index) => (
+                        <div key={index} className="flex items-center gap-2 text-sm bg-muted p-2 rounded">
+                          <Paperclip className="h-3 w-3" />
+                          <span className="flex-1 truncate">{file.filename}</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeAttachedFile(index)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <DialogFooter>

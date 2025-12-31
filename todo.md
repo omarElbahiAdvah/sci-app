@@ -238,3 +238,26 @@
 - [x] Demandes de documents complémentaires
 - [x] Notifications pour nouveaux messages
 - [x] Historique des échanges par DUM
+
+## Phase 17: Authentification, Upload et Portail Agences
+
+### Authentification Importateurs
+- [x] Créer une table importateurs avec ICE et mot de passe
+- [x] Créer un endpoint de connexion pour importateurs
+- [x] Page de connexion dédiée pour le portail importateurs
+- [x] Filtrer automatiquement les DUM par ICE de l'importateur connecté
+- [x] Sécuriser les routes du portail importateurs
+
+### Upload de fichiers (S3)
+- [x] Créer un endpoint d'upload de fichiers
+- [x] Intégrer l'upload dans les messages
+- [x] Intégrer l'upload dans les réponses aux demandes de documents
+- [x] Afficher les pièces jointes dans l'interface
+
+### Portail Agences de Contrôle
+- [x] Créer le layout dédié pour les agences
+- [x] Page d'accueil avec tableau de bord de l'organisme
+- [x] Liste des DUM affectées à l'organisme
+- [x] Interface de traitement des contrôles (documentaire, physique, analyse)
+- [x] Gestion des demandes de documents
+- [x] Historique des actions de l'organisme

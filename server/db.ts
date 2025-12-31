@@ -622,3 +622,42 @@ export async function rejeterDemandeDocument(id: number, motif: string) {
     })
     .where(eq(schema.demandesDocuments.id, id));
 }
+
+// ============================================================================
+// HELPERS IMPORTATEURS
+// ============================================================================
+
+export async function getImportateurByICE(ice: string) {
+  const results = await db.select().from(schema.importateurs).where(eq(schema.importateurs.ice, ice));
+  return results[0];
+}
+
+export async function getImportateurById(id: number) {
+  const results = await db.select().from(schema.importateurs).where(eq(schema.importateurs.id, id));
+  return results[0];
+}
+
+export async function createImportateur(data: schema.InsertImportateur) {
+  const result = await db.insert(schema.importateurs).values(data);
+  return result[0].insertId;
+}
+
+export async function updateImportateur(id: number, data: Partial<schema.InsertImportateur>) {
+  await db.update(schema.importateurs).set(data).where(eq(schema.importateurs.id, id));
+}
+
+export async function updateImportateurLastLogin(id: number) {
+  await db.update(schema.importateurs)
+    .set({ lastLogin: new Date() })
+    .where(eq(schema.importateurs.id, id));
+}
+
+export async function getDUMsByImportateurICE(ice: string) {
+  return db.select().from(schema.dums)
+    .where(eq(schema.dums.importateurICE, ice))
+    .orderBy(desc(schema.dums.dateReception));
+}
+
+export async function getImportateurs() {
+  return db.select().from(schema.importateurs).orderBy(schema.importateurs.raisonSociale);
+}

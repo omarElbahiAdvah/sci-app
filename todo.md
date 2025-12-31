@@ -202,3 +202,12 @@
 - [x] Traçabilité : Commentaires et observations pour chaque étape
 - [x] Traçabilité : Filtrage par DUM et par période
 - [x] Traçabilité : Intégration dans la page de détail DUM
+
+## Phase 14: Portail Importateurs
+- [x] Portail : Page d'accueil avec tableau de bord simplifié
+- [x] Portail : Recherche de DUM par numéro ou ICE
+- [x] Portail : Liste des DUM de l'importateur avec statuts
+- [x] Portail : Page de détail DUM avec timeline simplifiée
+- [x] Portail : Consultation des résultats de contrôle
+- [x] Portail : Téléchargement des rapports PDF (certificat conformité)
+- [x] Portail : Layout dédié sans fonctions administratives

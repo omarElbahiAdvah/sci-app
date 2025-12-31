@@ -15,6 +15,11 @@ import Historique from "./pages/Historique";
 import PortNetSimulation from "./pages/PortNetSimulation";
 import DUMDetail from "@/pages/DUMDetail";
 import ListeDUM from "@/pages/ListeDUM";
+import PortailAccueil from "@/pages/portail/PortailAccueil";
+import PortailMesDUM from "@/pages/portail/PortailMesDUM";
+import PortailDUMDetail from "@/pages/portail/PortailDUMDetail";
+import PortailRecherche from "@/pages/portail/PortailRecherche";
+import PortailDocuments from "@/pages/portail/PortailDocuments";
 
 function App() {
   const { user, loading } = useAuth();
@@ -69,6 +74,14 @@ function App() {
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />
           <Route path="/liste-dum" component={ListeDUM} />
+          
+          {/* Portail Importateurs */}
+          <Route path="/portail" component={PortailAccueil} />
+          <Route path="/portail/mes-dum" component={PortailMesDUM} />
+          <Route path="/portail/dum/:id" component={PortailDUMDetail} />
+          <Route path="/portail/recherche" component={PortailRecherche} />
+          <Route path="/portail/documents" component={PortailDocuments} />
+          <Route path="/portail/historique" component={PortailMesDUM} />
         
         {/* Routes placeholder - à implémenter */}
         <Route path="/reception">

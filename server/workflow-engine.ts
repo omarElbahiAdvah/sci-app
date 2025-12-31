@@ -1,7 +1,8 @@
 import { db } from "./db";
-import { dums, historiqueActions } from "../drizzle/schema";
+import { dums, historiqueActions, notifications } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { appliquerReglesMetier } from "./moteur-regles";
+import { createNotification } from "./db";
 
 /**
  * Moteur de workflow automatisé pour le système SCI
@@ -303,8 +304,19 @@ async function envoyerNotificationsTransition(
 
   if (message) {
     console.log(`[NOTIFICATION] ${message}`);
-    // Ici, on pourrait intégrer avec un système de notifications réel
-    // Par exemple: await envoyerEmail(), await envoyerSMS(), etc.
+    
+    // Créer une notification en base de données
+    try {
+      await createNotification({
+        userId: 1, // Utilisateur système par défaut (admin)
+        titre: `Transition de statut - DUM ${dum.numeroDUM}`,
+        message,
+        type: 'info',
+        dumId,
+      });
+    } catch (error) {
+      console.error('[NOTIFICATION ERROR]', error);
+    }
   }
 }
 

@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
+import { NotificationBell } from "@/components/NotificationBell";
 
 interface SCILayoutProps {
   children: React.ReactNode;
@@ -36,11 +37,7 @@ export function SCILayout({ children }: SCILayoutProps) {
   const { user, logout } = useAuth();
   const [location] = useLocation();
   
-  // Récupérer les notifications non lues (désactivé en mode démo)
-  const { data: notifications } = trpc.notifications.list.useQuery(
-    { nonLuesOnly: true },
-    { enabled: false } // Désactivé pour le mode démo
-  );
+
 
   const navigationItems = [
     {
@@ -206,37 +203,7 @@ export function SCILayout({ children }: SCILayoutProps) {
           </div>
           
           {/* Notifications */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell className="h-5 w-5" />
-                {notifications && notifications.length > 0 && (
-                  <Badge
-                    variant="destructive"
-                    className="absolute -right-1 -top-1 h-5 w-5 rounded-full p-0 text-xs"
-                  >
-                    {notifications.length}
-                  </Badge>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {notifications && notifications.length > 0 ? (
-                notifications.slice(0, 5).map((notif) => (
-                  <DropdownMenuItem key={notif.id} className="flex flex-col items-start">
-                    <span className="font-medium">{notif.titre}</span>
-                    <span className="text-xs text-muted-foreground">{notif.message}</span>
-                  </DropdownMenuItem>
-                ))
-              ) : (
-                <div className="p-4 text-center text-sm text-muted-foreground">
-                  Aucune notification
-                </div>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NotificationBell />
         </header>
 
         {/* Page content */}

@@ -130,3 +130,13 @@
 - [x] Historique automatique des transitions
 - [x] Interface utilisateur pour déclencher le workflow
 - [x] Boutons de résultat de contrôle (conforme/non conforme/échantillon)
+
+## Phase 8: Système de notifications en temps réel
+- [x] Backend : Créer un service de notifications avec stockage en base de données
+- [x] Backend : Ajouter des procédures tRPC pour gérer les notifications (liste, marquer comme lu, supprimer)
+- [x] Backend : Intégrer la création automatique de notifications dans le workflow
+- [x] Frontend : Créer un composant NotificationBell avec badge de compteur
+- [x] Frontend : Développer un centre de notifications avec liste déroulante
+- [x] Frontend : Ajouter des notifications pour tous les événements importants (affectation, contrôle, décision)
+- [x] Frontend : Implémenter le marquage comme lu et la suppression
+- [x] Tests : Vérifier que les notifications sont créées automatiquement lors des transitions

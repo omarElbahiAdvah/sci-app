@@ -633,6 +633,25 @@ const notificationsRouter = router({
       await db.marquerNotificationLue(input.id);
       return { success: true };
     }),
+  
+  marquerToutesLues: protectedProcedure
+    .mutation(async ({ ctx }) => {
+      await db.marquerToutesNotificationsLues(ctx.user.id);
+      return { success: true };
+    }),
+  
+  supprimer: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ input }) => {
+      await db.supprimerNotification(input.id);
+      return { success: true };
+    }),
+  
+  countNonLues: protectedProcedure
+    .query(async ({ ctx }) => {
+      const count = await db.countNotificationsNonLues(ctx.user.id);
+      return count;
+    }),
 });
 
 // ============================================================================

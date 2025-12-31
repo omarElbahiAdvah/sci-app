@@ -1,0 +1,9 @@
+{
+  "query": "INSERT INTO notifications (userId, type, titre, message, lue, dumId, createdAt) VALUES\n(1, 'info', 'Nouvelle DUM affectée', 'La DUM DUM-2025-000130 a été affectée à BEAUTY IMPORT SARL', false, 3, NOW()),\n(1, 'success', 'Contrôle terminé', 'Le contrôle documentaire de la DUM DUM-2025-000131 est conforme', false, 4, DATE_SUB(NOW(), INTERVAL 1 HOUR)),\n(1, 'warning', 'Action requise', 'La DUM DUM-2025-000132 nécessite une mise en conformité', false, 5, DATE_SUB(NOW(), INTERVAL 2 HOUR)),\n(1, 'info', 'Affectation automatique', 'La DUM DUM-2025-000133 a été automatiquement affectée selon le scénario de rotation', true, 6, DATE_SUB(NOW(), INTERVAL 1 DAY)),\n(1, 'success', 'Libération autorisée', 'La DUM DUM-2025-000134 a été déclarée conforme et peut être libérée', true, 7, DATE_SUB(NOW(), INTERVAL 2 DAY));",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute INSERT INTO notifications (userId, type, titre, message, lue, dumId, createdAt) VALUES\n(1, 'info', 'Nouvelle DUM affectée', 'La DUM DUM-2025-000130 a été affectée à BEAUTY IMPORT SARL', false, 3, NOW()),\n(1, 'success', 'Contrôle terminé', 'Le contrôle documentaire de la DUM DUM-2025-000131 est conforme', false, 4, DATE_SUB(NOW(), INTERVAL 1 HOUR)),\n(1, 'warning', 'Action requise', 'La DUM DUM-2025-000132 nécessite une mise en conformité', false, 5, DATE_SUB(NOW(), INTERVAL 2 HOUR)),\n(1, 'info', 'Affectation automatique', 'La DUM DUM-2025-000133 a été automatiquement affectée selon le scénario de rotation', true, 6, DATE_SUB(NOW(), INTERVAL 1 DAY)),\n(1, 'success', 'Libération autorisée', 'La DUM DUM-2025-000134 a été déclarée conforme et peut être libérée', true, 7, DATE_SUB(NOW(), INTERVAL 2 DAY));",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 150
+}

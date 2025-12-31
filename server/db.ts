@@ -313,6 +313,26 @@ export async function marquerNotificationLue(id: number) {
     .where(eq(schema.notifications.id, id));
 }
 
+export async function marquerToutesNotificationsLues(userId: number) {
+  await db.update(schema.notifications).set({ lue: true })
+    .where(eq(schema.notifications.userId, userId));
+}
+
+export async function supprimerNotification(id: number) {
+  await db.delete(schema.notifications)
+    .where(eq(schema.notifications.id, id));
+}
+
+export async function countNotificationsNonLues(userId: number): Promise<number> {
+  const result = await db.select({ count: count() })
+    .from(schema.notifications)
+    .where(and(
+      eq(schema.notifications.userId, userId),
+      eq(schema.notifications.lue, false)
+    ));
+  return result[0]?.count || 0;
+}
+
 // ============================================================================
 // STATISTIQUES ET TABLEAUX DE BORD
 // ============================================================================

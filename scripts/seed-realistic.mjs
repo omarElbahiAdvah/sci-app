@@ -305,42 +305,150 @@ await db.insert(schema.reglesMetier).values([
   {
     nom: "Produit interdit - Substances dangereuses",
     type: "affectation",
-    condition: JSON.stringify({ codeSH: { startsWith: "2903" } }), // Dérivés halogénés des hydrocarbures
-    action: JSON.stringify({ bloquer: true, scoreRisque: 100 }),
+    conditions: JSON.stringify({ codeSH: { startsWith: "2903" } }), // Dérivés halogénés des hydrocarbures
+    actions: JSON.stringify({ bloquer: true, scoreRisque: 100 }),
     priorite: 1,
     active: true,
   },
   {
     nom: "Pays à risque sanitaire élevé",
     type: "risque",
-    condition: JSON.stringify({ paysOrigine: { in: ["Inde", "Bangladesh", "Pakistan"] } }),
-    action: JSON.stringify({ scoreRisque: 40, controleObligatoire: "physique" }),
+    conditions: JSON.stringify({ paysOrigine: { in: ["Inde", "Bangladesh", "Pakistan"] } }),
+    actions: JSON.stringify({ scoreRisque: 40, controleObligatoire: "physique" }),
     priorite: 2,
     active: true,
   },
   {
     nom: "Produits pharmaceutiques - Contrôle systématique",
     type: "controle",
-    condition: JSON.stringify({ codeSH: { startsWith: "3004" } }),
-    action: JSON.stringify({ controleObligatoire: "analyse", organismeId: dmp.insertId }),
+    conditions: JSON.stringify({ codeSH: { startsWith: "3004" } }),
+    actions: JSON.stringify({ controleObligatoire: "analyse", organismeId: dmp.insertId }),
     priorite: 1,
     active: true,
   },
   {
     nom: "Valeur élevée - Contrôle renforcé",
     type: "risque",
-    condition: JSON.stringify({ valeurDouaniere: { greaterThan: 10000000 } }),
-    action: JSON.stringify({ scoreRisque: 30, controleObligatoire: "documentaire" }),
+    conditions: JSON.stringify({ valeurDouaniere: { greaterThan: 10000000 } }),
+    actions: JSON.stringify({ scoreRisque: 30, controleObligatoire: "documentaire" }),
     priorite: 3,
     active: true,
   },
   {
     nom: "Produits alimentaires périssables",
     type: "affectation",
-    condition: JSON.stringify({ codeSH: { startsWith: ["0302", "0303", "0304", "0406"] } }),
-    action: JSON.stringify({ prioritaire: true, organismeId: onssa.insertId }),
+    conditions: JSON.stringify({ codeSH: { startsWith: ["0302", "0303", "0304", "0406"] } }),
+    actions: JSON.stringify({ prioritaire: true, organismeId: onssa.insertId }),
     priorite: 2,
     active: true,
+  },
+]);
+
+// Créer des contrôles documentaires de test
+console.log("Creating test controles documentaires...");
+await db.insert(schema.controlesDocumentaires).values([
+  {
+    dumId: dum1.insertId,
+    controleurId: 1,
+    statut: "en_cours",
+    dateDebut: new Date("2025-01-16"),
+  },
+  {
+    dumId: dum2.insertId,
+    controleurId: 1,
+    statut: "termine",
+    dateDebut: new Date("2025-01-19"),
+    dateFin: new Date("2025-01-20"),
+    resultat: "conforme",
+    observations: "Tous les documents sont conformes aux normes marocaines",
+    certificatOrigine: true,
+    factureCommerciale: true,
+    listeColisage: true,
+    certificatConformite: true,
+  },
+  {
+    dumId: dum3.insertId,
+    controleurId: 1,
+    statut: "en_cours",
+    dateDebut: new Date("2025-01-22"),
+  },
+]);
+
+// Créer des contrôles physiques de test
+console.log("Creating test controles physiques...");
+await db.insert(schema.controlesPhysiques).values([
+  {
+    dumId: dum2.insertId,
+    controleurId: 1,
+    lieuVisite: "Entrepôt Ain Sebaâ, Casablanca",
+    datePlanifiee: new Date("2025-01-21"),
+    statut: "planifie",
+  },
+  {
+    dumId: dum4.insertId,
+    controleurId: 1,
+    lieuVisite: "Port de Casablanca",
+    datePlanifiee: new Date("2025-01-24"),
+    dateRealisation: new Date("2025-01-24"),
+    statut: "termine",
+    resultat: "conforme",
+    observations: "Inspection visuelle conforme, étiquetage correct",
+    echantillonsPrelevement: false,
+  },
+  {
+    dumId: dum5.insertId,
+    controleurId: 1,
+    lieuVisite: "Entrepôt pharmaceutique, Rabat",
+    datePlanifiee: new Date("2025-01-25"),
+    dateRealisation: new Date("2025-01-25"),
+    statut: "termine",
+    resultat: "analyse_requise",
+    observations: "Prélèvement d'échantillons pour analyse en laboratoire",
+    echantillonsPrelevement: true,
+    nombreEchantillons: 3,
+    typeEchantillons: "Échantillons de comprimés pour analyse de composition",
+  },
+]);
+
+// Créer des analyses en laboratoire de test
+console.log("Creating test controles analyse...");
+await db.insert(schema.controlesAnalyse).values([
+  {
+    dumId: dum5.insertId,
+    controlePhysiqueId: 3, // Lié au contrôle physique ci-dessus
+    laboratoireNom: "Laboratoire National de Contrôle des Médicaments",
+    numeroEchantillon: "LNCM-2025-001",
+    typeAnalyse: "Analyse physico-chimique et microbiologique",
+    dateEnvoi: new Date("2025-01-26"),
+    dateReceptionPrevue: new Date("2025-02-02"),
+    statut: "en_cours",
+  },
+  {
+    dumId: dum2.insertId,
+    laboratoireNom: "Laboratoire Régional d'Analyses et de Recherches de Casablanca",
+    numeroEchantillon: "LRARC-2025-045",
+    typeAnalyse: "Analyse microbiologique des produits alimentaires",
+    dateEnvoi: new Date("2025-01-20"),
+    dateReceptionPrevue: new Date("2025-01-27"),
+    dateResultat: new Date("2025-01-27"),
+    statut: "termine",
+    resultat: "conforme",
+    valeursAnalysees: JSON.stringify({
+      "Coliformes totaux": "< 10 UFC/g",
+      "E. coli": "Absence dans 25g",
+      "Salmonella": "Absence dans 25g",
+      "Listeria monocytogenes": "Absence dans 25g",
+    }),
+    rapportAnalyse: "Les analyses microbiologiques réalisées sur les échantillons de produits alimentaires montrent une conformité totale aux normes marocaines NM 08.0.000 et aux références du Codex Alimentarius. Tous les paramètres testés sont dans les limites acceptables.",
+  },
+  {
+    dumId: dum6.insertId,
+    laboratoireNom: "Laboratoire de Textile et Cuir de Casablanca",
+    numeroEchantillon: "LTC-2025-112",
+    typeAnalyse: "Test de solidité des couleurs et composition textile",
+    dateEnvoi: new Date("2025-01-28"),
+    dateReceptionPrevue: new Date("2025-02-04"),
+    statut: "en_attente",
   },
 ]);
 
@@ -349,38 +457,38 @@ console.log("Creating action history...");
 await db.insert(schema.historiqueActions).values([
   {
     dumId: dum1.insertId,
-    action: "reception",
-    utilisateur: "Système",
-    details: "DUM reçue via PortNet",
-    timestamp: new Date("2025-01-15T08:30:00"),
+    userId: 1,
+    action: "Réception DUM",
+    description: "DUM reçue via PortNet",
+    createdAt: new Date("2025-01-15T08:30:00"),
   },
   {
     dumId: dum1.insertId,
-    action: "affectation",
-    utilisateur: "Agent Cellule SCI",
-    details: `Affectée à ${eacce.insertId} - EACCE (scénario: spécialisation)`,
-    timestamp: new Date("2025-01-15T09:15:00"),
+    userId: 1,
+    action: "Affectation organisme",
+    description: `Affectée à EACCE (scénario: spécialisation)`,
+    createdAt: new Date("2025-01-15T09:15:00"),
   },
   {
     dumId: dum2.insertId,
-    action: "reception",
-    utilisateur: "Système",
-    details: "DUM reçue via PortNet",
-    timestamp: new Date("2025-01-18T10:00:00"),
+    userId: 1,
+    action: "Réception DUM",
+    description: "DUM reçue via PortNet",
+    createdAt: new Date("2025-01-18T10:00:00"),
   },
   {
     dumId: dum2.insertId,
-    action: "affectation",
-    utilisateur: "Agent Cellule SCI",
-    details: `Affectée à ${onssa.insertId} - ONSSA (scénario: spécialisation)`,
-    timestamp: new Date("2025-01-18T10:30:00"),
+    userId: 1,
+    action: "Affectation organisme",
+    description: `Affectée à ONSSA (scénario: spécialisation)`,
+    createdAt: new Date("2025-01-18T10:30:00"),
   },
   {
     dumId: dum2.insertId,
-    action: "controle_documentaire",
-    utilisateur: "Contrôleur ONSSA",
-    details: "Contrôle documentaire en cours",
-    timestamp: new Date("2025-01-18T14:00:00"),
+    userId: 1,
+    action: "Contrôle documentaire",
+    description: "Contrôle documentaire en cours",
+    createdAt: new Date("2025-01-18T14:00:00"),
   },
 ]);
 
@@ -389,6 +497,9 @@ console.log(`
 📊 Summary:
 - 4 organismes créés
 - 10 DUM réalistes créées (ameublement, alimentaire, pharma, textile, électronique, etc.)
+- 3 contrôles documentaires de test
+- 3 contrôles physiques de test
+- 3 analyses en laboratoire de test
 - 5 règles métier configurées
 - Historique d'actions initialisé
 `);

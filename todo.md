@@ -153,3 +153,17 @@
 - [x] Contrôle Analyse : Liste des analyses en laboratoire
 - [x] Contrôle Analyse : Formulaire de saisie des résultats d'analyse
 - [ ] Tests : Vérifier le workflow complet de bout en bout
+
+## Phase 10: Améliorations finales
+- [x] Module Affectation : Tester les 5 scénarios d'affectation automatique
+- [x] Module Affectation : Ajouter bouton "Affecter tout" pour traiter toutes les DUM en attente
+- [x] Module Affectation : Améliorer la visualisation des résultats d'affectation
+- [x] Module Affectation : Ajouter historique des affectations récentes
+- [x] Données de test : Créer des contrôles documentaires de test
+- [x] Données de test : Créer des contrôles physiques de test
+- [x] Données de test : Créer des analyses en laboratoire de test
+- [x] Module Mise en Conformité : Liste complète avec recherche et filtres
+- [x] Module Mise en Conformité : Formulaire de saisie des non-conformités
+- [x] Module Mise en Conformité : Gestion des actions correctives et délais
+- [x] Module Mise en Conformité : Suivi de la mise en conformité
+- [ ] Tests : Vérifier le workflow complet avec les nouvelles données

@@ -183,3 +183,14 @@
 - [x] Notifications email : Email lors du résultat de contrôle
 - [x] Notifications email : Email lors de la mise en conformité requise
 - [x] Tests : Vérifier toutes les nouvelles fonctionnalités
+
+## Phase 12: Recherche avancée et tableau de bord temps réel
+- [x] Module Recherche : Interface de recherche globale avec filtres multiples
+- [x] Module Recherche : Filtres par dates (plage de dates)
+- [x] Module Recherche : Filtres par statuts (DUM, contrôles)
+- [x] Module Recherche : Filtres par organismes et importateurs
+- [x] Module Recherche : Export Excel des résultats de recherche
+- [x] Tableau de bord temps réel : Rafraîchissement automatique des données
+- [x] Tableau de bord temps réel : Alertes visuelles pour DUM urgentes
+- [x] Tableau de bord temps réel : Indicateurs de délais dépassés
+- [x] Tableau de bord temps réel : Notifications en temps réel

@@ -1,13 +1,55 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { trpc } from "@/lib/trpc";
-import { FileText, CheckCircle, XCircle, Clock, TrendingUp } from "lucide-react";
+import { FileText, CheckCircle, XCircle, Clock, TrendingUp, RefreshCw, AlertTriangle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState(new Date());
+  
+  const utils = trpc.useUtils();
   const { data: stats, isLoading: statsLoading } = trpc.dums.statistiques.useQuery();
   const { data: dumsRecentes, isLoading: dumsLoading } = trpc.dums.recentes.useQuery({ limit: 5 });
   const { data: organismesStats } = trpc.organismes.statistiques.useQuery();
+  const { data: allDums } = trpc.dums.list.useQuery({});
+
+  // Rafraîchissement automatique toutes les 30 secondes
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const interval = setInterval(() => {
+      utils.dums.statistiques.invalidate();
+      utils.dums.recentes.invalidate();
+      utils.organismes.statistiques.invalidate();
+      utils.dums.list.invalidate();
+      setLastUpdate(new Date());
+    }, 30000); // 30 secondes
+
+    return () => clearInterval(interval);
+  }, [autoRefresh, utils]);
+
+  // Calculer les DUM urgentes (en attente depuis plus de 3 jours)
+  const dumsUrgentes = allDums?.filter(dum => {
+    if (dum.statut !== 'en_attente') return false;
+    const daysSinceReception = Math.floor(
+      (Date.now() - new Date(dum.dateReception).getTime()) / (1000 * 60 * 60 * 24)
+    );
+    return daysSinceReception > 3;
+  }) || [];
+
+  // Calculer les délais dépassés (DUM en cours depuis plus de 7 jours)
+  const delaisDepasses = allDums?.filter(dum => {
+    if (dum.statut === 'en_attente' || dum.statut === 'conforme') return false;
+    const daysSinceAffectation = dum.dateAffectation
+      ? Math.floor((Date.now() - new Date(dum.dateAffectation).getTime()) / (1000 * 60 * 60 * 24))
+      : 0;
+    return daysSinceAffectation > 7;
+  }) || [];
 
   const getStatusBadgeClass = (statut: string) => {
     const statusMap: Record<string, string> = {
@@ -40,13 +82,83 @@ export default function Home() {
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div>
-        <h1 className="text-3xl font-bold">Tableau de bord</h1>
-        <p className="text-muted-foreground mt-1">
-          Vue d'ensemble du système de contrôle à l'importation
-        </p>
+      {/* En-tête avec contrôle de rafraîchissement */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Tableau de bord</h1>
+          <p className="text-muted-foreground mt-1">
+            Vue d'ensemble du système de contrôle à l'importation
+          </p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="auto-refresh"
+              checked={autoRefresh}
+              onCheckedChange={setAutoRefresh}
+            />
+            <Label htmlFor="auto-refresh" className="text-sm cursor-pointer">
+              Rafraîchissement auto
+            </Label>
+          </div>
+          <div className="text-sm text-muted-foreground flex items-center gap-2">
+            <RefreshCw className="h-4 w-4" />
+            {lastUpdate.toLocaleTimeString('fr-FR')}
+          </div>
+        </div>
       </div>
+
+      {/* Alertes visuelles */}
+      {(dumsUrgentes.length > 0 || delaisDepasses.length > 0) && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {dumsUrgentes.length > 0 && (
+            <Card className="border-orange-500 bg-orange-50 dark:bg-orange-950">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium flex items-center gap-2 text-orange-700 dark:text-orange-300">
+                  <AlertTriangle className="h-4 w-4" />
+                  DUM urgentes
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-orange-700 dark:text-orange-300">
+                  {dumsUrgentes.length}
+                </div>
+                <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">
+                  En attente depuis plus de 3 jours
+                </p>
+                <Link href="/liste-dum">
+                  <Button variant="outline" size="sm" className="mt-3 w-full">
+                    Voir les DUM urgentes
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+          {delaisDepasses.length > 0 && (
+            <Card className="border-red-500 bg-red-50 dark:bg-red-950">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium flex items-center gap-2 text-red-700 dark:text-red-300">
+                  <Clock className="h-4 w-4" />
+                  Délais dépassés
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold text-red-700 dark:text-red-300">
+                  {delaisDepasses.length}
+                </div>
+                <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                  En cours depuis plus de 7 jours
+                </p>
+                <Link href="/liste-dum">
+                  <Button variant="outline" size="sm" className="mt-3 w-full">
+                    Voir les délais dépassés
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Statistiques principales */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

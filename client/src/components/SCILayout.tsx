@@ -24,6 +24,7 @@ import {
   Home,
   Settings,
   Network,
+  Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -93,6 +94,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       href: "/organismes",
       icon: Building2,
       roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Recherche",
+      href: "/recherche",
+      icon: Search,
+      roles: ["admin", "agent_cellule", "controleur"],
     },
     {
       title: "Rapports",

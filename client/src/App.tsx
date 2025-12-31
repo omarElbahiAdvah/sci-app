@@ -10,6 +10,7 @@ import ControleAnalyse from "@/pages/ControleAnalyse";
 import MiseEnConformite from "@/pages/MiseEnConformite";
 import Organismes from "@/pages/Organismes";
 import Rapports from "./pages/Rapports";
+import Recherche from "./pages/Recherche";
 import PortNetSimulation from "./pages/PortNetSimulation";
 import DUMDetail from "@/pages/DUMDetail";
 import ListeDUM from "@/pages/ListeDUM";
@@ -62,6 +63,7 @@ function App() {
           <Route path="/mise-en-conformite" component={MiseEnConformite} />
           <Route path="/organismes" component={Organismes} />
           <Route path="/rapports" component={Rapports} />
+          <Route path="/recherche" component={Recherche} />
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />
           <Route path="/liste-dum" component={ListeDUM} />

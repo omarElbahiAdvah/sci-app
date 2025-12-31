@@ -140,3 +140,16 @@
 - [x] Frontend : Ajouter des notifications pour tous les événements importants (affectation, contrôle, décision)
 - [x] Frontend : Implémenter le marquage comme lu et la suppression
 - [x] Tests : Vérifier que les notifications sont créées automatiquement lors des transitions
+
+## Phase 9: Développement complet des modules opérationnels
+- [x] Réception DUM : Formulaire complet avec validation et modal de confirmation
+- [x] Réception DUM : Affichage du récapitulatif après création
+- [ ] Affectation : Tester le système d'affectation automatique avec les 5 scénarios
+- [ ] Affectation : Améliorer l'interface avec visualisation des résultats
+- [x] Contrôle Documentaire : Créer une liste opérationnelle avec filtres et actions
+- [x] Contrôle Documentaire : Formulaire de saisie des résultats de contrôle
+- [x] Contrôle Physique : Liste des contrôles physiques avec statuts
+- [x] Contrôle Physique : Formulaire de saisie des résultats d'inspection
+- [x] Contrôle Analyse : Liste des analyses en laboratoire
+- [x] Contrôle Analyse : Formulaire de saisie des résultats d'analyse
+- [ ] Tests : Vérifier le workflow complet de bout en bout

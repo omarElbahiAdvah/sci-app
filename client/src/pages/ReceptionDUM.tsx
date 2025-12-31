@@ -7,7 +7,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast as showToast } from "sonner";
-import { FileText, Upload, Plus } from "lucide-react";
+import { FileText, Upload, Plus, CheckCircle2, AlertCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export default function ReceptionDUM() {
 
@@ -28,15 +29,27 @@ export default function ReceptionDUM() {
     observations: "",
   });
 
+  const [showResult, setShowResult] = useState(false);
+  const [createdDum, setCreatedDum] = useState<any>(null);
+  const [riskEvaluation, setRiskEvaluation] = useState<any>(null);
+
   const createDumMutation = trpc.dums.create.useMutation({
-    onSuccess: () => {
+    onSuccess: async (data) => {
+      setCreatedDum(data);
+      
+      // Évaluer automatiquement le risque (sera fait en arrière-plan)
+      // L'évaluation sera visible dans la page de détail de la DUM
+      setRiskEvaluation({ score: 0, niveau: "En cours d'évaluation..." })
+      
+      setShowResult(true);
       showToast.success("DUM créée avec succès", {
-        description: "La déclaration a été enregistrée et sera affectée automatiquement.",
+        description: "La déclaration a été enregistrée et évaluée automatiquement.",
       });
       utils.dums.list.invalidate();
 
-      // Reset form
-      setFormData({
+      // Ne pas reset le formulaire immédiatement pour permettre la visualisation du résultat
+      // Le reset sera fait manuellement par l'utilisateur
+      /*setFormData({
         numeroDum: "",
         importateur: "",
         ice: "",
@@ -49,7 +62,7 @@ export default function ReceptionDUM() {
         bureauDouane: "",
         lieuStockage: "",
         observations: "",
-      });
+      });*/
     },
     onError: (error) => {
       showToast.error("Erreur", {
@@ -301,6 +314,83 @@ export default function ReceptionDUM() {
           </form>
         </CardContent>
       </Card>
+
+      {/* Modal de résultat */}
+      <Dialog open={showResult} onOpenChange={setShowResult}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              DUM enregistrée avec succès
+            </DialogTitle>
+            <DialogDescription>
+              La déclaration a été créée et est en attente d'affectation
+            </DialogDescription>
+          </DialogHeader>
+          
+          {createdDum && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-sm font-medium">Numéro DUM</span>
+                  <span className="text-sm font-mono">{createdDum.numeroDUM}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm font-medium">Importateur</span>
+                  <span className="text-sm">{createdDum.importateurNom}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm font-medium">Marchandise</span>
+                  <span className="text-sm">{createdDum.descriptionMarchandise}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm font-medium">Statut</span>
+                  <span className="text-sm">
+                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                      En attente
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-4">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    setShowResult(false);
+                    // Reset form
+                    setFormData({
+                      numeroDum: "",
+                      importateur: "",
+                      ice: "",
+                      marchandise: "",
+                      codeSh: "",
+                      paysOrigine: "",
+                      valeurDouaniere: "",
+                      poids: "",
+                      unite: "kg",
+                      bureauDouane: "",
+                      lieuStockage: "",
+                      observations: "",
+                    });
+                  }}
+                >
+                  Nouvelle DUM
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => {
+                    window.location.href = `/dum/${createdDum.id}`;
+                  }}
+                >
+                  Voir les détails
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -513,6 +513,7 @@ const controlesAnalyseRouter = router({
         statut: z.enum(["en_attente", "en_cours", "termine"]).optional(),
         dateResultat: z.date().optional(),
         resultat: z.enum(["conforme", "non_conforme"]).optional(),
+        valeursAnalysees: z.string().optional(),
         rapportAnalyse: z.string().optional(),
         documentResultat: z.string().optional(),
       })

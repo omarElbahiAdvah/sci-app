@@ -416,3 +416,10 @@
 - [x] Vérifier les erreurs de routage côté client (OK)
 - [x] Vérifier la connexion base de données en production (OK)
 - [x] Tester le chargement des données après corrections (OK)
+
+## Phase 27: Données de démonstration complètes
+- [x] Créer un script de génération de données de démonstration
+- [x] Ajouter 24 DUM avec statuts variés (en_attente, affectee, controle_documentaire, controle_physique, controle_analyse, mise_en_conformite, conforme, non_conforme, enlevement_conditionne)
+- [x] Affecter les DUM aux différents organismes (ONSSA, EACCE, ONP, DMP, IMANOR)
+- [x] Ajouter des notifications de démonstration (5 notifications)
+- [x] Vérifier que le tableau de bord affiche des statistiques réalistes

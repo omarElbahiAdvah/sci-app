@@ -310,37 +310,7 @@ export async function getHistoriqueDUM(dumId: number) {
 // HELPERS RÈGLES MÉTIER
 // ============================================================================
 
-export async function getReglesMetier(type?: string) {
-  let query = db.select().from(schema.reglesMetier)
-    .where(eq(schema.reglesMetier.actif, true));
-  
-  if (type) {
-    return db.select().from(schema.reglesMetier)
-      .where(and(
-        eq(schema.reglesMetier.actif, true),
-        eq(schema.reglesMetier.type, type as any)
-      ))
-      .orderBy(desc(schema.reglesMetier.priorite));
-  }
-  
-  return query.orderBy(desc(schema.reglesMetier.priorite));
-}
-
-export async function getRegleMetierById(id: number) {
-  const results = await db.select().from(schema.reglesMetier)
-    .where(eq(schema.reglesMetier.id, id));
-  return results[0];
-}
-
-export async function createRegleMetier(data: schema.InsertRegleMetier) {
-  const result = await db.insert(schema.reglesMetier).values(data);
-  return result[0].insertId;
-}
-
-export async function updateRegleMetier(id: number, data: Partial<schema.InsertRegleMetier>) {
-  await db.update(schema.reglesMetier).set(data)
-    .where(eq(schema.reglesMetier.id, id));
-}
+// Fonctions de règles métier déplacées vers la section dédiée avec support des environnements (voir plus bas)
 
 // ============================================================================
 // HELPERS NOTIFICATIONS
@@ -1387,4 +1357,670 @@ export function simulatePortnetFetch(searchQuery?: string): any[] {
   }
 
   return portnetData;
+}
+
+
+// ============================================================================
+// HELPERS RÈGLES MÉTIER AVEC ENVIRONNEMENTS
+// ============================================================================
+
+export async function getReglesMetier(filters?: {
+  environnement?: "production" | "preproduction";
+  type?: "affectation" | "risque" | "controle";
+  actif?: boolean;
+}) {
+  const conditions = [];
+  
+  if (filters?.environnement) {
+    conditions.push(eq(schema.reglesMetier.environnement, filters.environnement));
+  }
+  if (filters?.type) {
+    conditions.push(eq(schema.reglesMetier.type, filters.type));
+  }
+  if (filters?.actif !== undefined) {
+    conditions.push(eq(schema.reglesMetier.actif, filters.actif));
+  }
+
+  let query = db.select().from(schema.reglesMetier);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+
+  return query.orderBy(asc(schema.reglesMetier.priorite), desc(schema.reglesMetier.createdAt));
+}
+
+export async function getRegleMetierById(id: number) {
+  const results = await db.select()
+    .from(schema.reglesMetier)
+    .where(eq(schema.reglesMetier.id, id));
+  return results[0];
+}
+
+export async function createRegleMetier(data: schema.InsertRegleMetier, userId?: number) {
+  const result = await db.insert(schema.reglesMetier).values({
+    ...data,
+    createdBy: userId,
+    environnement: data.environnement || "preproduction",
+    version: 1,
+  });
+  
+  // Enregistrer dans l'historique
+  const regleId = result[0].insertId;
+  await db.insert(schema.reglesMetierHistorique).values({
+    regleId,
+    nom: data.nom,
+    description: data.description,
+    type: data.type,
+    actif: data.actif ?? true,
+    priorite: data.priorite ?? 0,
+    environnement: data.environnement || "preproduction",
+    version: 1,
+    dateDebutValidite: data.dateDebutValidite,
+    dateFinValidite: data.dateFinValidite,
+    conditions: data.conditions,
+    actions: data.actions,
+    modifiePar: userId,
+    typeModification: "creation",
+  });
+  
+  return regleId;
+}
+
+export async function updateRegleMetier(id: number, data: Partial<schema.InsertRegleMetier>, userId?: number, commentaire?: string) {
+  // Récupérer la règle actuelle
+  const currentRegle = await getRegleMetierById(id);
+  if (!currentRegle) throw new Error("Règle non trouvée");
+  
+  // Incrémenter la version
+  const newVersion = currentRegle.version + 1;
+  
+  // Mettre à jour la règle
+  await db.update(schema.reglesMetier)
+    .set({
+      ...data,
+      version: newVersion,
+    })
+    .where(eq(schema.reglesMetier.id, id));
+  
+  // Enregistrer dans l'historique
+  await db.insert(schema.reglesMetierHistorique).values({
+    regleId: id,
+    nom: data.nom || currentRegle.nom,
+    description: data.description ?? currentRegle.description,
+    type: data.type || currentRegle.type,
+    actif: data.actif ?? currentRegle.actif,
+    priorite: data.priorite ?? currentRegle.priorite,
+    environnement: data.environnement || currentRegle.environnement,
+    version: newVersion,
+    dateDebutValidite: data.dateDebutValidite ?? currentRegle.dateDebutValidite,
+    dateFinValidite: data.dateFinValidite ?? currentRegle.dateFinValidite,
+    conditions: data.conditions || currentRegle.conditions,
+    actions: data.actions || currentRegle.actions,
+    modifiePar: userId,
+    typeModification: "modification",
+    commentaire,
+  });
+}
+
+export async function basculerEnvironnement(
+  regleIds: number[],
+  environnementCible: "production" | "preproduction",
+  userId: number,
+  commentaire?: string
+) {
+  // Récupérer l'état actuel des règles
+  const regles = await db.select()
+    .from(schema.reglesMetier)
+    .where(sql`${schema.reglesMetier.id} IN (${regleIds.join(',')})`);
+  
+  const environnementSource = regles[0]?.environnement || "preproduction";
+  
+  // Enregistrer le basculement
+  await db.insert(schema.basculementsEnvironnement).values({
+    environnementSource,
+    environnementCible,
+    reglesBasculees: regleIds,
+    etatAvantBasculement: regles,
+    effectuePar: userId,
+    commentaire,
+  });
+  
+  // Mettre à jour les règles
+  for (const regleId of regleIds) {
+    await db.update(schema.reglesMetier)
+      .set({ environnement: environnementCible })
+      .where(eq(schema.reglesMetier.id, regleId));
+    
+    // Enregistrer dans l'historique
+    const regle = regles.find(r => r.id === regleId);
+    if (regle) {
+      await db.insert(schema.reglesMetierHistorique).values({
+        regleId,
+        nom: regle.nom,
+        description: regle.description,
+        type: regle.type,
+        actif: regle.actif,
+        priorite: regle.priorite,
+        environnement: environnementCible,
+        version: regle.version,
+        dateDebutValidite: regle.dateDebutValidite,
+        dateFinValidite: regle.dateFinValidite,
+        conditions: regle.conditions,
+        actions: regle.actions,
+        modifiePar: userId,
+        typeModification: "basculement",
+        commentaire: `Basculement de ${environnementSource} vers ${environnementCible}`,
+      });
+    }
+  }
+  
+  return { success: true, reglesBasculees: regleIds.length };
+}
+
+export async function getHistoriqueRegles(regleId?: number, limit: number = 50) {
+  let query = db.select().from(schema.reglesMetierHistorique);
+  
+  if (regleId) {
+    query = query.where(eq(schema.reglesMetierHistorique.regleId, regleId)) as any;
+  }
+  
+  return query
+    .orderBy(desc(schema.reglesMetierHistorique.createdAt))
+    .limit(limit);
+}
+
+export async function getHistoriqueBasculements(limit: number = 20) {
+  return db.select()
+    .from(schema.basculementsEnvironnement)
+    .orderBy(desc(schema.basculementsEnvironnement.createdAt))
+    .limit(limit);
+}
+
+// ============================================================================
+// HELPERS SIMULATIONS DE RÈGLES
+// ============================================================================
+
+export async function createSimulation(data: {
+  environnement: "production" | "preproduction";
+  dateDebut: string;
+  dateFin: string;
+  lancePar: number;
+}) {
+  const result = await db.insert(schema.simulationsRegles).values({
+    environnement: data.environnement,
+    dateDebut: data.dateDebut as any,
+    dateFin: data.dateFin as any,
+    lancePar: data.lancePar,
+    resultats: {},
+    statut: "en_cours",
+  });
+  return result[0].insertId;
+}
+
+export async function updateSimulation(id: number, data: {
+  nombreDumSimulees?: number;
+  resultats?: any;
+  detailsParDum?: any;
+  statut?: "en_cours" | "termine" | "erreur";
+}) {
+  await db.update(schema.simulationsRegles)
+    .set({
+      ...data,
+      termineeAt: data.statut === "termine" || data.statut === "erreur" ? new Date() : undefined,
+    })
+    .where(eq(schema.simulationsRegles.id, id));
+}
+
+export async function getSimulations(limit: number = 20) {
+  return db.select()
+    .from(schema.simulationsRegles)
+    .orderBy(desc(schema.simulationsRegles.createdAt))
+    .limit(limit);
+}
+
+export async function getSimulationById(id: number) {
+  const results = await db.select()
+    .from(schema.simulationsRegles)
+    .where(eq(schema.simulationsRegles.id, id));
+  return results[0];
+}
+
+export async function executerSimulation(simulationId: number, environnement: "production" | "preproduction", dateDebut: string, dateFin: string) {
+  // Récupérer les DUM dans la plage de dates
+  const dums = await db.select()
+    .from(schema.dums)
+    .where(
+      and(
+        sql`DATE(${schema.dums.dateReception}) >= ${dateDebut}`,
+        sql`DATE(${schema.dums.dateReception}) <= ${dateFin}`
+      )
+    );
+  
+  // Récupérer les règles de l'environnement spécifié
+  const regles = await getReglesMetier({
+    environnement,
+    actif: true,
+  });
+  
+  // Simuler l'application des règles sur chaque DUM
+  const resultats: Record<string, number> = {
+    controle_documentaire: 0,
+    controle_physique: 0,
+    prelevement: 0,
+    controle_physique_et_prelevement: 0,
+    aucune_action: 0,
+  };
+  
+  const detailsParDum: any[] = [];
+  
+  for (const dum of dums) {
+    const reglesApplicables: any[] = [];
+    let actionFinale = "aucune_action";
+    
+    for (const regle of regles) {
+      const conditions = regle.conditions as any;
+      const actions = regle.actions as any;
+      
+      // Évaluer les conditions de la règle
+      let conditionsRemplies = true;
+      
+      if (conditions.codeSH && !dum.codeSH.startsWith(conditions.codeSH.replace('*', ''))) {
+        conditionsRemplies = false;
+      }
+      if (conditions.paysOrigine && dum.paysOrigine !== conditions.paysOrigine) {
+        conditionsRemplies = false;
+      }
+      if (conditions.valeurMin && Number(dum.valeurDouaniere) < conditions.valeurMin) {
+        conditionsRemplies = false;
+      }
+      if (conditions.valeurMax && Number(dum.valeurDouaniere) > conditions.valeurMax) {
+        conditionsRemplies = false;
+      }
+      
+      if (conditionsRemplies) {
+        reglesApplicables.push({
+          id: regle.id,
+          nom: regle.nom,
+          action: actions.typeControle || "controle_documentaire",
+        });
+        
+        // Déterminer l'action avec la priorité la plus haute
+        if (actions.typeControle) {
+          if (actions.typeControle === "controle_physique_et_prelevement") {
+            actionFinale = "controle_physique_et_prelevement";
+          } else if (actions.typeControle === "prelevement" && actionFinale !== "controle_physique_et_prelevement") {
+            actionFinale = "prelevement";
+          } else if (actions.typeControle === "controle_physique" && !["prelevement", "controle_physique_et_prelevement"].includes(actionFinale)) {
+            actionFinale = "controle_physique";
+          } else if (actions.typeControle === "controle_documentaire" && actionFinale === "aucune_action") {
+            actionFinale = "controle_documentaire";
+          }
+        }
+      }
+    }
+    
+    resultats[actionFinale]++;
+    
+    detailsParDum.push({
+      dumId: dum.id,
+      numeroDUM: dum.numeroDUM,
+      importateur: dum.importateurNom,
+      codeSH: dum.codeSH,
+      paysOrigine: dum.paysOrigine,
+      actionProposee: actionFinale,
+      reglesApplicables,
+    });
+  }
+  
+  // Mettre à jour la simulation avec les résultats
+  await updateSimulation(simulationId, {
+    nombreDumSimulees: dums.length,
+    resultats,
+    detailsParDum,
+    statut: "termine",
+  });
+  
+  return {
+    nombreDumSimulees: dums.length,
+    resultats,
+    detailsParDum,
+  };
+}
+
+// ============================================================================
+// HELPERS ÉCHANTILLONNAGE ALÉATOIRE
+// ============================================================================
+
+export async function getParametresEchantillonnage() {
+  return db.select()
+    .from(schema.parametresEchantillonnage)
+    .where(eq(schema.parametresEchantillonnage.actif, true))
+    .orderBy(asc(schema.parametresEchantillonnage.bureauControle));
+}
+
+export async function getParametreEchantillonnageByBureau(bureau: string) {
+  const results = await db.select()
+    .from(schema.parametresEchantillonnage)
+    .where(eq(schema.parametresEchantillonnage.bureauControle, bureau));
+  return results[0];
+}
+
+export async function upsertParametreEchantillonnage(
+  params: { bureauControle: string; pourcentage: number; userId?: number }
+) {
+  const { bureauControle: bureau, pourcentage, userId } = params;
+  const existing = await getParametreEchantillonnageByBureau(bureau);
+  
+  if (existing) {
+    await db.update(schema.parametresEchantillonnage)
+      .set({
+        pourcentage: pourcentage.toString(),
+        modifiePar: userId,
+      })
+      .where(eq(schema.parametresEchantillonnage.id, existing.id));
+    return existing.id;
+  } else {
+    const result = await db.insert(schema.parametresEchantillonnage).values({
+      bureauControle: bureau,
+      pourcentage: pourcentage.toString(),
+      modifiePar: userId,
+    });
+    return result[0].insertId;
+  }
+}
+
+export async function verifierEchantillonnageAleatoire(dumId: number, bureauControle: string): Promise<boolean> {
+  // Récupérer le paramètre d'échantillonnage pour ce bureau
+  const parametre = await getParametreEchantillonnageByBureau(bureauControle);
+  
+  if (!parametre || Number(parametre.pourcentage) <= 0) {
+    return false;
+  }
+  
+  // Générer un nombre aléatoire entre 0 et 100
+  const random = Math.random() * 100;
+  
+  // Si le nombre est inférieur au pourcentage, la DUM est sélectionnée
+  const selectionne = random < Number(parametre.pourcentage);
+  
+  if (selectionne) {
+    // Enregistrer la sélection
+    await db.insert(schema.echantillonnageAleatoire).values({
+      dumId,
+      bureauControle,
+      pourcentageApplique: parametre.pourcentage,
+    });
+  }
+  
+  return selectionne;
+}
+
+export async function getEchantillonnagesAleatoires(filters?: {
+  bureauControle?: string;
+  prelevementEffectue?: boolean;
+  limit?: number;
+}) {
+  const conditions = [];
+  
+  if (filters?.bureauControle) {
+    conditions.push(eq(schema.echantillonnageAleatoire.bureauControle, filters.bureauControle));
+  }
+  if (filters?.prelevementEffectue !== undefined) {
+    conditions.push(eq(schema.echantillonnageAleatoire.prelevementEffectue, filters.prelevementEffectue));
+  }
+  
+  let query = db.select().from(schema.echantillonnageAleatoire);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query
+    .orderBy(desc(schema.echantillonnageAleatoire.createdAt))
+    .limit(filters?.limit || 50);
+}
+
+export async function marquerPrelevementEffectue(echantillonnageId: number) {
+  await db.update(schema.echantillonnageAleatoire)
+    .set({ prelevementEffectue: true })
+    .where(eq(schema.echantillonnageAleatoire.id, echantillonnageId));
+}
+
+// ============================================================================
+// HELPERS DOCUMENTS OCR
+// ============================================================================
+
+export async function createDocumentOcr(data: schema.InsertDocumentOcr) {
+  const result = await db.insert(schema.documentsOcr).values(data);
+  return result[0].insertId;
+}
+
+export async function updateDocumentOcr(id: number, data: Partial<schema.InsertDocumentOcr>) {
+  await db.update(schema.documentsOcr)
+    .set(data)
+    .where(eq(schema.documentsOcr.id, id));
+}
+
+export async function getDocumentsOcr(filters?: {
+  dumId?: number;
+  statut?: string;
+  typeDocument?: string;
+  limit?: number;
+}) {
+  const conditions = [];
+  
+  if (filters?.dumId) {
+    conditions.push(eq(schema.documentsOcr.dumId, filters.dumId));
+  }
+  if (filters?.statut) {
+    conditions.push(eq(schema.documentsOcr.statut, filters.statut as any));
+  }
+  if (filters?.typeDocument) {
+    conditions.push(eq(schema.documentsOcr.typeDocument, filters.typeDocument as any));
+  }
+  
+  let query = db.select().from(schema.documentsOcr);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query
+    .orderBy(desc(schema.documentsOcr.createdAt))
+    .limit(filters?.limit || 50);
+}
+
+export async function getDocumentOcrById(id: number) {
+  const results = await db.select()
+    .from(schema.documentsOcr)
+    .where(eq(schema.documentsOcr.id, id));
+  return results[0];
+}
+
+export async function getDocumentsOcrStats() {
+  const [stats] = await db.select({
+    total: count(),
+    enAttente: sql<number>`SUM(CASE WHEN ${schema.documentsOcr.statut} = 'en_attente' THEN 1 ELSE 0 END)`,
+    enCours: sql<number>`SUM(CASE WHEN ${schema.documentsOcr.statut} = 'en_cours' THEN 1 ELSE 0 END)`,
+    termines: sql<number>`SUM(CASE WHEN ${schema.documentsOcr.statut} = 'termine' THEN 1 ELSE 0 END)`,
+    erreurs: sql<number>`SUM(CASE WHEN ${schema.documentsOcr.statut} = 'erreur' THEN 1 ELSE 0 END)`,
+    confidenceMoyenne: sql<number>`AVG(${schema.documentsOcr.confidenceOcr})`,
+  }).from(schema.documentsOcr);
+  
+  return {
+    total: stats.total,
+    enAttente: Number(stats.enAttente) || 0,
+    enCours: Number(stats.enCours) || 0,
+    termines: Number(stats.termines) || 0,
+    erreurs: Number(stats.erreurs) || 0,
+    confidenceMoyenne: Number(stats.confidenceMoyenne) || 0,
+  };
+}
+
+// ============================================================================
+// HELPERS CLASSEMENT ET CATÉGORISATION IMPORTATEURS
+// ============================================================================
+
+export async function getClassementsImportateur(ice: string) {
+  return db.select()
+    .from(schema.classementImportateurs)
+    .where(eq(schema.classementImportateurs.importateurIce, ice))
+    .orderBy(asc(schema.classementImportateurs.positionSH));
+}
+
+export async function getClassementByIceAndPosition(ice: string, positionSH: string, type: "classement" | "categorisation") {
+  const results = await db.select()
+    .from(schema.classementImportateurs)
+    .where(
+      and(
+        eq(schema.classementImportateurs.importateurIce, ice),
+        eq(schema.classementImportateurs.positionSH, positionSH),
+        eq(schema.classementImportateurs.type, type)
+      )
+    );
+  return results[0];
+}
+
+export async function upsertClassementImportateur(
+  params: {
+    ice: string;
+    positionSH: string;
+    type: "classement" | "categorisation";
+    valeur: boolean;
+    userId?: number;
+    commentaire?: string;
+  }
+) {
+  const { ice, positionSH, type, valeur, userId, commentaire } = params;
+  const existing = await getClassementByIceAndPosition(ice, positionSH, type);
+  
+  if (existing) {
+    const ancienneValeur = existing.valeur;
+    
+    // Mettre à jour
+    await db.update(schema.classementImportateurs)
+      .set({
+        valeur,
+        modifiePar: userId,
+        commentaire,
+      })
+      .where(eq(schema.classementImportateurs.id, existing.id));
+    
+    // Enregistrer dans l'historique si la valeur a changé
+    if (ancienneValeur !== valeur) {
+      await db.insert(schema.historiqueClassements).values({
+        classementId: existing.id,
+        importateurIce: ice,
+        positionSH,
+        type,
+        ancienneValeur,
+        nouvelleValeur: valeur,
+        modifiePar: userId,
+        commentaire,
+      });
+    }
+    
+    return existing.id;
+  } else {
+    // Créer
+    const result = await db.insert(schema.classementImportateurs).values({
+      importateurIce: ice,
+      positionSH,
+      type,
+      valeur,
+      modifiePar: userId,
+      commentaire,
+    });
+    
+    const classementId = result[0].insertId;
+    
+    // Enregistrer dans l'historique
+    await db.insert(schema.historiqueClassements).values({
+      classementId,
+      importateurIce: ice,
+      positionSH,
+      type,
+      ancienneValeur: false,
+      nouvelleValeur: valeur,
+      modifiePar: userId,
+      commentaire: "Création initiale",
+    });
+    
+    return classementId;
+  }
+}
+
+export async function getHistoriqueClassementsImportateur(ice: string, limit: number = 50) {
+  return db.select()
+    .from(schema.historiqueClassements)
+    .where(eq(schema.historiqueClassements.importateurIce, ice))
+    .orderBy(desc(schema.historiqueClassements.createdAt))
+    .limit(limit);
+}
+
+export async function getClassementsStats() {
+  const [stats] = await db.select({
+    totalClassements: sql<number>`SUM(CASE WHEN ${schema.classementImportateurs.type} = 'classement' AND ${schema.classementImportateurs.valeur} = 1 THEN 1 ELSE 0 END)`,
+    totalCategorisations: sql<number>`SUM(CASE WHEN ${schema.classementImportateurs.type} = 'categorisation' AND ${schema.classementImportateurs.valeur} = 1 THEN 1 ELSE 0 END)`,
+    importateursUniques: sql<number>`COUNT(DISTINCT ${schema.classementImportateurs.importateurIce})`,
+    positionsSHUniques: sql<number>`COUNT(DISTINCT ${schema.classementImportateurs.positionSH})`,
+  }).from(schema.classementImportateurs);
+  
+  return {
+    totalClassements: Number(stats.totalClassements) || 0,
+    totalCategorisations: Number(stats.totalCategorisations) || 0,
+    importateursUniques: Number(stats.importateursUniques) || 0,
+    positionsSHUniques: Number(stats.positionsSHUniques) || 0,
+  };
+}
+
+// ============================================================================
+// HELPERS CELLULE DE SUIVI - ÉCARTS
+// ============================================================================
+
+export async function createEcartSuivi(data: schema.InsertEcartSuivi) {
+  const result = await db.insert(schema.ecartsSuivi).values(data);
+  return result[0].insertId;
+}
+
+export async function getEcartsSuivi(filters?: {
+  revue?: boolean;
+  limit?: number;
+}) {
+  const conditions = [];
+  
+  if (filters?.revue !== undefined) {
+    conditions.push(eq(schema.ecartsSuivi.revue, filters.revue));
+  }
+  
+  let query = db.select().from(schema.ecartsSuivi);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query
+    .orderBy(desc(schema.ecartsSuivi.createdAt))
+    .limit(filters?.limit || 50);
+}
+
+export async function marquerEcartRevue(id: number, userId: number) {
+  await db.update(schema.ecartsSuivi)
+    .set({
+      revue: true,
+      revuePar: userId,
+      revueAt: new Date(),
+    })
+    .where(eq(schema.ecartsSuivi.id, id));
+}
+
+export async function getEcartsStats() {
+  const [stats] = await db.select({
+    total: count(),
+    nonRevues: sql<number>`SUM(CASE WHEN ${schema.ecartsSuivi.revue} = 0 THEN 1 ELSE 0 END)`,
+    revues: sql<number>`SUM(CASE WHEN ${schema.ecartsSuivi.revue} = 1 THEN 1 ELSE 0 END)`,
+  }).from(schema.ecartsSuivi);
+  
+  return {
+    total: stats.total,
+    nonRevues: Number(stats.nonRevues) || 0,
+    revues: Number(stats.revues) || 0,
+  };
 }

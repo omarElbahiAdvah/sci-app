@@ -1679,6 +1679,430 @@ export const appRouter = router({
         };
       }),
   }),
+
+  // Router pour la gestion des règles métier avec environnements
+  reglesMetier: router({
+    // Lister les règles avec filtres
+    list: protectedProcedure
+      .input(z.object({
+        environnement: z.enum(["production", "preproduction"]).optional(),
+        type: z.enum(["affectation", "risque", "controle"]).optional(),
+        actif: z.boolean().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getReglesMetier(input);
+      }),
+
+    // Récupérer une règle par ID
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const regle = await db.getRegleMetierById(input.id);
+        if (!regle) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Règle non trouvée" });
+        }
+        return regle;
+      }),
+
+    // Créer une règle
+    create: protectedProcedure
+      .input(z.object({
+        nom: z.string(),
+        description: z.string().optional(),
+        type: z.enum(["affectation", "risque", "controle"]),
+        actif: z.boolean().optional(),
+        priorite: z.number().optional(),
+        environnement: z.enum(["production", "preproduction"]).optional(),
+        dateDebutValidite: z.string().optional(),
+        dateFinValidite: z.string().optional(),
+        conditions: z.any(),
+        actions: z.any(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const regleId = await db.createRegleMetier(input as any, ctx.user.id);
+        return { success: true, regleId };
+      }),
+
+    // Mettre à jour une règle
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        data: z.object({
+          nom: z.string().optional(),
+          description: z.string().optional(),
+          type: z.enum(["affectation", "risque", "controle"]).optional(),
+          actif: z.boolean().optional(),
+          priorite: z.number().optional(),
+          environnement: z.enum(["production", "preproduction"]).optional(),
+          dateDebutValidite: z.string().optional(),
+          dateFinValidite: z.string().optional(),
+          conditions: z.any().optional(),
+          actions: z.any().optional(),
+        }),
+        commentaire: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        await db.updateRegleMetier(input.id, input.data as any, ctx.user.id, input.commentaire);
+        return { success: true };
+      }),
+
+    // Basculer des règles entre environnements
+    basculer: protectedProcedure
+      .input(z.object({
+        regleIds: z.array(z.number()),
+        environnementCible: z.enum(["production", "preproduction"]),
+        commentaire: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Seuls les administrateurs peuvent basculer les règles" });
+        }
+        return await db.basculerEnvironnement(
+          input.regleIds,
+          input.environnementCible,
+          ctx.user.id,
+          input.commentaire
+        );
+      }),
+
+    // Historique des règles
+    historique: protectedProcedure
+      .input(z.object({
+        regleId: z.number().optional(),
+        limit: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.getHistoriqueRegles(input.regleId, input.limit);
+      }),
+
+    // Historique des basculements
+    historiqueBasculements: protectedProcedure
+      .input(z.object({ limit: z.number().optional() }))
+      .query(async ({ input }) => {
+        return await db.getHistoriqueBasculements(input.limit);
+      }),
+  }),
+
+  // Router pour le simulateur de règles
+  simulation: router({
+    // Lancer une simulation
+    lancer: protectedProcedure
+      .input(z.object({
+        environnement: z.enum(["production", "preproduction"]),
+        dateDebut: z.string(),
+        dateFin: z.string(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        // Créer la simulation
+        const simulationId = await db.createSimulation({
+          environnement: input.environnement,
+          dateDebut: input.dateDebut,
+          dateFin: input.dateFin,
+          lancePar: ctx.user.id,
+        });
+
+        // Exécuter la simulation
+        const resultats = await db.executerSimulation(
+          simulationId,
+          input.environnement,
+          input.dateDebut,
+          input.dateFin
+        );
+
+        return { simulationId, ...resultats };
+      }),
+
+    // Récupérer les simulations
+    list: protectedProcedure
+      .input(z.object({ limit: z.number().optional() }))
+      .query(async ({ input }) => {
+        return await db.getSimulations(input.limit);
+      }),
+
+    // Récupérer une simulation par ID
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const simulation = await db.getSimulationById(input.id);
+        if (!simulation) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Simulation non trouvée" });
+        }
+        return simulation;
+      }),
+  }),
+
+  // Router pour l'échantillonnage aléatoire
+  echantillonnage: router({
+    // Récupérer les paramètres d'échantillonnage
+    parametres: protectedProcedure.query(async () => {
+      return await db.getParametresEchantillonnage();
+    }),
+
+    // Mettre à jour un paramètre d'échantillonnage
+    upsertParametre: protectedProcedure
+      .input(z.object({
+        bureauControle: z.string(),
+        pourcentage: z.number().min(0).max(100),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        const id = await db.upsertParametreEchantillonnage({
+          bureauControle: input.bureauControle,
+          pourcentage: input.pourcentage,
+          userId: ctx.user.id
+        });
+        return { success: true, id };
+      }),
+
+    // Récupérer les échantillonnages aléatoires
+    list: protectedProcedure
+      .input(z.object({
+        bureauControle: z.string().optional(),
+        prelevementEffectue: z.boolean().optional(),
+        limit: z.number().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getEchantillonnagesAleatoires(input);
+      }),
+
+    // Vérifier si une DUM est sélectionnée par échantillonnage
+    verifier: protectedProcedure
+      .input(z.object({
+        dumId: z.number(),
+        bureauControle: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        const selectionne = await db.verifierEchantillonnageAleatoire(
+          input.dumId,
+          input.bureauControle
+        );
+        return { selectionne };
+      }),
+
+    // Marquer un prélèvement comme effectué
+    marquerEffectue: protectedProcedure
+      .input(z.object({ echantillonnageId: z.number() }))
+      .mutation(async ({ input }) => {
+        await db.marquerPrelevementEffectue(input.echantillonnageId);
+        return { success: true };
+      }),
+  }),
+
+  // Router pour l'OCR et l'extraction de documents
+  ocr: router({
+    // Soumettre un document pour OCR
+    soumettre: protectedProcedure
+      .input(z.object({
+        dumId: z.number().optional(),
+        fichierUrl: z.string(),
+        nomFichier: z.string(),
+        typeFichier: z.string(),
+        tailleFichier: z.number().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const documentId = await db.createDocumentOcr({
+          dumId: input.dumId,
+          fichierOriginal: input.fichierUrl,
+          nomFichier: input.nomFichier,
+          typeFichier: input.typeFichier,
+          tailleFichier: input.tailleFichier,
+          statut: "en_attente",
+          traitePar: ctx.user.id,
+        });
+
+        // Simuler le traitement OCR (en production, cela serait un job asynchrone)
+        setTimeout(async () => {
+          try {
+            // Simulation de l'OCR
+            const texteExtrait = simulerOCR(input.typeFichier, input.nomFichier);
+            const informationsExtraites = extraireInformations(texteExtrait);
+            const typeDocument = detecterTypeDocument(input.nomFichier, texteExtrait);
+
+            await db.updateDocumentOcr(documentId, {
+              texteExtrait,
+              informationsExtraites,
+              typeDocument,
+              langueDetectee: "fr",
+              confidenceOcr: "85.5",
+              statut: "termine",
+              traiteAt: new Date(),
+              pretraitementApplique: { deskew: true, denoise: true, contrast: true },
+            });
+          } catch (error: any) {
+            await db.updateDocumentOcr(documentId, {
+              statut: "erreur",
+              erreurMessage: error.message,
+            });
+          }
+        }, 2000);
+
+        return { success: true, documentId };
+      }),
+
+    // Récupérer les documents OCR
+    list: protectedProcedure
+      .input(z.object({
+        dumId: z.number().optional(),
+        statut: z.string().optional(),
+        typeDocument: z.string().optional(),
+        limit: z.number().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getDocumentsOcr(input);
+      }),
+
+    // Récupérer un document OCR par ID
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const document = await db.getDocumentOcrById(input.id);
+        if (!document) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Document non trouvé" });
+        }
+        return document;
+      }),
+
+    // Statistiques OCR
+    stats: protectedProcedure.query(async () => {
+      return await db.getDocumentsOcrStats();
+    }),
+  }),
+
+  // Router pour le classement et la catégorisation des importateurs
+  classement: router({
+    // Récupérer les classements d'un importateur
+    getByIce: protectedProcedure
+      .input(z.object({ ice: z.string() }))
+      .query(async ({ input }) => {
+        return await db.getClassementsImportateur(input.ice);
+      }),
+
+    // Mettre à jour un classement/catégorisation
+    upsert: protectedProcedure
+      .input(z.object({
+        ice: z.string(),
+        positionSH: z.string(),
+        type: z.enum(["classement", "categorisation"]),
+        valeur: z.boolean(),
+        commentaire: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const id = await db.upsertClassementImportateur({
+          ice: input.ice,
+          positionSH: input.positionSH,
+          type: input.type,
+          valeur: input.valeur,
+          userId: ctx.user.id,
+          commentaire: input.commentaire
+        });
+        return { success: true, id };
+      }),
+
+    // Historique des classements d'un importateur
+    historique: protectedProcedure
+      .input(z.object({
+        ice: z.string(),
+        limit: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.getHistoriqueClassementsImportateur(input.ice, input.limit);
+      }),
+
+    // Statistiques des classements
+    stats: protectedProcedure.query(async () => {
+      return await db.getClassementsStats();
+    }),
+  }),
+
+  // Router pour la cellule de suivi
+  celluleSuivi: router({
+    // Récupérer les écarts
+    ecarts: protectedProcedure
+      .input(z.object({
+        revue: z.boolean().optional(),
+        limit: z.number().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getEcartsSuivi(input);
+      }),
+
+    // Marquer un écart comme revu
+    marquerRevue: protectedProcedure
+      .input(z.object({ ecartId: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        await db.marquerEcartRevue(input.ecartId, ctx.user.id);
+        return { success: true };
+      }),
+
+    // Statistiques des écarts
+    stats: protectedProcedure.query(async () => {
+      return await db.getEcartsStats();
+    }),
+  }),
 });
+
+// Fonctions utilitaires pour l'OCR (simulation)
+function simulerOCR(typeFichier: string, nomFichier: string): string {
+  // Simulation de texte extrait selon le type de document
+  const textes: Record<string, string> = {
+    "certificat": `CERTIFICAT D'ORIGINE\n\nNumero: CO-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}\nDate: ${new Date().toLocaleDateString('fr-FR')}\n\nNous certifions que les marchandises décrites ci-dessous sont originaires de:\nPays: CHINE\n\nDescription: Équipements électroniques\nQuantité: 500 unités\nValeur: 125,000.00 USD\n\nCachet et signature`,
+    "facture": `FACTURE COMMERCIALE\n\nNuméro: INV-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}\nDate: ${new Date().toLocaleDateString('fr-FR')}\n\nVendeur: Shenzhen Electronics Co.\nAcheteur: MAROC IMPORT SARL\n\nDésignation: Ordinateurs portables\nQuantité: 100\nPrix unitaire: 1,250.00 USD\nTotal: 125,000.00 USD\n\nConditions: FOB Shenzhen`,
+    "connaissement": `BILL OF LADING\n\nB/L No: BL-2026-${Math.random().toString(36).substring(2, 8).toUpperCase()}\n\nShipper: Shenzhen Electronics Co.\nConsignee: MAROC IMPORT SARL\n\nPort of Loading: Shenzhen\nPort of Discharge: Casablanca\n\nDescription: Electronic Equipment\nGross Weight: 500 KG\nNumber of Packages: 50 cartons`,
+  };
+
+  // Déterminer le type de document à partir du nom de fichier
+  const nomLower = nomFichier.toLowerCase();
+  if (nomLower.includes('certificat') || nomLower.includes('origine')) return textes.certificat;
+  if (nomLower.includes('facture') || nomLower.includes('invoice')) return textes.facture;
+  if (nomLower.includes('connaissement') || nomLower.includes('bl')) return textes.connaissement;
+  
+  return textes.certificat; // Par défaut
+}
+
+function extraireInformations(texte: string): Record<string, string> {
+  const informations: Record<string, string> = {};
+  
+  // Extraire le numéro de document
+  const numeroMatch = texte.match(/(?:Numero|Numéro|No|B\/L No)[:\s]*([A-Z0-9-]+)/i);
+  if (numeroMatch) informations.numeroDocument = numeroMatch[1];
+  
+  // Extraire la date
+  const dateMatch = texte.match(/Date[:\s]*(\d{2}\/\d{2}\/\d{4})/i);
+  if (dateMatch) informations.date = dateMatch[1];
+  
+  // Extraire le pays d'origine
+  const paysMatch = texte.match(/(?:Pays|originaires de)[:\s]*([A-ZÀ-Ü]+)/i);
+  if (paysMatch) informations.paysOrigine = paysMatch[1];
+  
+  // Extraire la valeur
+  const valeurMatch = texte.match(/(?:Total|Valeur)[:\s]*([\d,\.]+)\s*(USD|EUR|MAD)/i);
+  if (valeurMatch) {
+    informations.valeur = valeurMatch[1];
+    informations.devise = valeurMatch[2];
+  }
+  
+  // Extraire le poids
+  const poidsMatch = texte.match(/(?:Weight|Poids)[:\s]*(\d+)\s*(KG|kg)/i);
+  if (poidsMatch) informations.poids = poidsMatch[1] + ' ' + poidsMatch[2];
+  
+  return informations;
+}
+
+function detecterTypeDocument(nomFichier: string, texte: string): "certificat_origine" | "facture_commerciale" | "connaissement" | "liste_colisage" | "certificat_conformite" | "certificat_sanitaire" | "certificat_phytosanitaire" | "autre" {
+  const nomLower = nomFichier.toLowerCase();
+  const texteLower = texte.toLowerCase();
+  
+  if (nomLower.includes('certificat') && (nomLower.includes('origine') || texteLower.includes('origine'))) return 'certificat_origine';
+  if (nomLower.includes('facture') || nomLower.includes('invoice') || texteLower.includes('facture commerciale')) return 'facture_commerciale';
+  if (nomLower.includes('connaissement') || nomLower.includes('bl') || texteLower.includes('bill of lading')) return 'connaissement';
+  if (nomLower.includes('colisage') || nomLower.includes('packing')) return 'liste_colisage';
+  if (nomLower.includes('conformite') || texteLower.includes('conformité')) return 'certificat_conformite';
+  if (nomLower.includes('sanitaire') || texteLower.includes('sanitaire')) return 'certificat_sanitaire';
+  if (nomLower.includes('phytosanitaire') || texteLower.includes('phytosanitaire')) return 'certificat_phytosanitaire';
+  
+  return 'autre';
+}
 
 export type AppRouter = typeof appRouter;

@@ -28,6 +28,10 @@ import {
   History,
   MessageSquare,
   FileWarning,
+  Play,
+  Dice5,
+  Scan,
+  Award,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -144,6 +148,30 @@ export function SCILayout({ children }: SCILayoutProps) {
       title: "Alertes Dashboard",
       href: "/alertes-dashboard",
       icon: AlertTriangle,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Simulateur Règles",
+      href: "/simulateur-regles",
+      icon: Play,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Échantillonnage",
+      href: "/echantillonnage",
+      icon: Dice5,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Module OCR",
+      href: "/module-ocr",
+      icon: Scan,
+      roles: ["admin", "agent_cellule", "controleur"],
+    },
+    {
+      title: "Classement Importateurs",
+      href: "/classement-importateurs",
+      icon: Award,
       roles: ["admin", "agent_cellule"],
     },
   ];

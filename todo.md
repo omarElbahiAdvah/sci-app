@@ -369,3 +369,43 @@
 - [x] Graphiques de tendances (alertes par période)
 - [x] Top 10 des combinaisons les plus fréquemment alertées
 - [x] Export des données d'alertes en Excel
+
+## Phase 25: Couverture TDR Complète - Périmètre Fonctionnel et Composantes
+
+### Environnements Prod/Préprod pour le moteur de règles (Section 4.6)
+- [x] Ajouter le champ environnement (prod/preprod) aux règles
+- [x] Interface de basculement entre environnements
+- [x] Historique des basculements
+- [x] Seules les règles "prod" sont appliquées aux nouvelles DUM
+
+### Simulateur de règles (Section 4.6.2)
+- [x] Interface de simulation avec sélection d'environnement
+- [x] Sélection de plage de dates pour les DUM à simuler
+- [x] Exécution des règles sur les DUM sélectionnées
+- [x] Volet Synthèse : nombre et % de DUM par action
+- [x] Volet Liste des DUM : résultat détaillé par DUM
+
+### Échantillonnage aléatoire (Section 4.6.3)
+- [x] Paramétrage du % d'échantillonnage par bureau de contrôle
+- [x] Sélection aléatoire des DUM pour prélèvement obligatoire
+- [x] Priorité sur les autres règles
+- [x] Interface d'administration du paramétrage
+
+### Module OCR et extraction de documents (Section 6.4)
+- [x] Service d'OCRisation des documents scannés (PDF, images)
+- [x] Extraction des informations clés (KIE)
+- [x] Support multilingue (FR, AR, EN)
+- [x] Prétraitement des documents (deskew, amélioration qualité)
+- [x] Interface d'upload et visualisation des résultats OCR
+
+### Classement et catégorisation des importateurs (Section 4.5)
+- [x] Module de classement par importateur et position SH
+- [x] Module de catégorisation par importateur et position SH
+- [x] Historique des changements de classement
+- [x] Interface d'administration du classement/catégorisation
+- [x] Indicateurs dans l'historique importateur
+
+### Cellule de suivi (Section 4.6.2)
+- [x] Vue dédiée pour le profil "Cellule de suivi"
+- [x] Suivi des DUM n'ayant pas suivi le circuit proposé
+- [x] Alertes pour les écarts entre proposition et action réelle

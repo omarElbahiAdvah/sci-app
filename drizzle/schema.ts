@@ -311,11 +311,24 @@ export const reglesMetier = mysqlTable("regles_metier", {
   actif: boolean("actif").default(true).notNull(),
   priorite: int("priorite").default(0).notNull(),
   
+  // Environnement (TDR Section 4.6)
+  environnement: mysqlEnum("environnement", ["production", "preproduction"]).default("preproduction").notNull(),
+  
+  // Versioning
+  version: int("version").default(1).notNull(),
+  
+  // Dates de validité
+  dateDebutValidite: date("dateDebutValidite"),
+  dateFinValidite: date("dateFinValidite"),
+  
   // Conditions (JSON pour flexibilité)
   conditions: json("conditions").notNull(),
   
   // Actions
   actions: json("actions").notNull(),
+  
+  // Créateur
+  createdBy: int("createdBy"),
   
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
@@ -619,3 +632,288 @@ export const portnetImports = mysqlTable("portnet_imports", {
 
 export type PortnetImport = typeof portnetImports.$inferSelect;
 export type InsertPortnetImport = typeof portnetImports.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES RÈGLES MÉTIER (VERSIONING)
+// ============================================================================
+
+export const reglesMetierHistorique = mysqlTable("regles_metier_historique", {
+  id: int("id").autoincrement().primaryKey(),
+  regleId: int("regleId").notNull(),
+  
+  // Copie des données de la règle au moment de la modification
+  nom: varchar("nom", { length: 255 }).notNull(),
+  description: text("description"),
+  type: mysqlEnum("type", ["affectation", "risque", "controle"]).notNull(),
+  actif: boolean("actif").notNull(),
+  priorite: int("priorite").notNull(),
+  environnement: mysqlEnum("environnement", ["production", "preproduction"]).notNull(),
+  version: int("version").notNull(),
+  dateDebutValidite: date("dateDebutValidite"),
+  dateFinValidite: date("dateFinValidite"),
+  conditions: json("conditions").notNull(),
+  actions: json("actions").notNull(),
+  
+  // Métadonnées de modification
+  modifiePar: int("modifiePar"),
+  typeModification: mysqlEnum("typeModification", ["creation", "modification", "suppression", "basculement"]).notNull(),
+  commentaire: text("commentaire"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type RegleMetierHistorique = typeof reglesMetierHistorique.$inferSelect;
+export type InsertRegleMetierHistorique = typeof reglesMetierHistorique.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES BASCULEMENTS D'ENVIRONNEMENT
+// ============================================================================
+
+export const basculementsEnvironnement = mysqlTable("basculements_environnement", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Type de basculement
+  environnementSource: mysqlEnum("environnementSource", ["production", "preproduction"]).notNull(),
+  environnementCible: mysqlEnum("environnementCible", ["production", "preproduction"]).notNull(),
+  
+  // Règles concernées
+  reglesBasculees: json("reglesBasculees").notNull(), // Liste des IDs de règles
+  
+  // État avant basculement (snapshot)
+  etatAvantBasculement: json("etatAvantBasculement").notNull(),
+  
+  // Métadonnées
+  effectuePar: int("effectuePar").notNull(),
+  commentaire: text("commentaire"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type BasculementEnvironnement = typeof basculementsEnvironnement.$inferSelect;
+export type InsertBasculementEnvironnement = typeof basculementsEnvironnement.$inferInsert;
+
+// ============================================================================
+// SIMULATIONS DE RÈGLES
+// ============================================================================
+
+export const simulationsRegles = mysqlTable("simulations_regles", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Paramètres de simulation
+  environnement: mysqlEnum("environnement", ["production", "preproduction"]).notNull(),
+  dateDebut: date("dateDebut").notNull(),
+  dateFin: date("dateFin").notNull(),
+  
+  // Résultats synthétiques
+  nombreDumSimulees: int("nombreDumSimulees").default(0).notNull(),
+  resultats: json("resultats").notNull(), // Synthèse par action
+  
+  // Détails par DUM
+  detailsParDum: json("detailsParDum"), // Liste des résultats par DUM
+  
+  // Statut
+  statut: mysqlEnum("statut", ["en_cours", "termine", "erreur"]).default("en_cours").notNull(),
+  
+  // Métadonnées
+  lancePar: int("lancePar").notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  termineeAt: timestamp("termineeAt"),
+});
+
+export type SimulationRegles = typeof simulationsRegles.$inferSelect;
+export type InsertSimulationRegles = typeof simulationsRegles.$inferInsert;
+
+// ============================================================================
+// ÉCHANTILLONNAGE ALÉATOIRE PAR BUREAU
+// ============================================================================
+
+export const parametresEchantillonnage = mysqlTable("parametres_echantillonnage", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Bureau de contrôle concerné
+  bureauControle: varchar("bureauControle", { length: 100 }).notNull().unique(),
+  
+  // Pourcentage d'échantillonnage (0-100)
+  pourcentage: decimal("pourcentage", { precision: 5, scale: 2 }).notNull(),
+  
+  // Statut
+  actif: boolean("actif").default(true).notNull(),
+  
+  // Métadonnées
+  modifiePar: int("modifiePar"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ParametreEchantillonnage = typeof parametresEchantillonnage.$inferSelect;
+export type InsertParametreEchantillonnage = typeof parametresEchantillonnage.$inferInsert;
+
+// ============================================================================
+// DUM SÉLECTIONNÉES PAR ÉCHANTILLONNAGE ALÉATOIRE
+// ============================================================================
+
+export const echantillonnageAleatoire = mysqlTable("echantillonnage_aleatoire", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  bureauControle: varchar("bureauControle", { length: 100 }).notNull(),
+  
+  // Raison de la sélection
+  pourcentageApplique: decimal("pourcentageApplique", { precision: 5, scale: 2 }).notNull(),
+  
+  // Statut du prélèvement
+  prelevementEffectue: boolean("prelevementEffectue").default(false).notNull(),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type EchantillonnageAleatoire = typeof echantillonnageAleatoire.$inferSelect;
+export type InsertEchantillonnageAleatoire = typeof echantillonnageAleatoire.$inferInsert;
+
+// ============================================================================
+// DOCUMENTS OCR
+// ============================================================================
+
+export const documentsOcr = mysqlTable("documents_ocr", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Référence au document original
+  dumId: int("dumId"),
+  fichierOriginal: varchar("fichierOriginal", { length: 500 }).notNull(),
+  nomFichier: varchar("nomFichier", { length: 255 }).notNull(),
+  typeFichier: varchar("typeFichier", { length: 50 }).notNull(), // pdf, jpg, png, tiff
+  tailleFichier: int("tailleFichier"), // en bytes
+  
+  // Type de document détecté
+  typeDocument: mysqlEnum("typeDocument", [
+    "certificat_origine",
+    "facture_commerciale", 
+    "connaissement",
+    "liste_colisage",
+    "certificat_conformite",
+    "certificat_sanitaire",
+    "certificat_phytosanitaire",
+    "autre"
+  ]),
+  
+  // Résultats OCR
+  texteExtrait: text("texteExtrait"),
+  langueDetectee: varchar("langueDetectee", { length: 10 }), // fr, ar, en
+  confidenceOcr: decimal("confidenceOcr", { precision: 5, scale: 2 }), // 0-100%
+  
+  // Informations extraites (KIE)
+  informationsExtraites: json("informationsExtraites"), // Champs clés extraits
+  
+  // Prétraitement appliqué
+  pretraitementApplique: json("pretraitementApplique"), // deskew, denoise, etc.
+  
+  // Statut
+  statut: mysqlEnum("statut", ["en_attente", "en_cours", "termine", "erreur"]).default("en_attente").notNull(),
+  erreurMessage: text("erreurMessage"),
+  
+  // Métadonnées
+  traitePar: int("traitePar"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  traiteAt: timestamp("traiteAt"),
+});
+
+export type DocumentOcr = typeof documentsOcr.$inferSelect;
+export type InsertDocumentOcr = typeof documentsOcr.$inferInsert;
+
+// ============================================================================
+// CLASSEMENT ET CATÉGORISATION DES IMPORTATEURS
+// ============================================================================
+
+export const classementImportateurs = mysqlTable("classement_importateurs", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Importateur concerné
+  importateurIce: varchar("importateurIce", { length: 50 }).notNull(),
+  
+  // Position SH concernée
+  positionSH: varchar("positionSH", { length: 10 }).notNull(),
+  
+  // Type: classement ou catégorisation
+  type: mysqlEnum("type", ["classement", "categorisation"]).notNull(),
+  
+  // Valeur (true = classé/catégorisé)
+  valeur: boolean("valeur").default(false).notNull(),
+  
+  // Métadonnées
+  modifiePar: int("modifiePar"),
+  commentaire: text("commentaire"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ClassementImportateur = typeof classementImportateurs.$inferSelect;
+export type InsertClassementImportateur = typeof classementImportateurs.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES CLASSEMENTS/CATÉGORISATIONS
+// ============================================================================
+
+export const historiqueClassements = mysqlTable("historique_classements", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  classementId: int("classementId").notNull(),
+  importateurIce: varchar("importateurIce", { length: 50 }).notNull(),
+  positionSH: varchar("positionSH", { length: 10 }).notNull(),
+  type: mysqlEnum("type", ["classement", "categorisation"]).notNull(),
+  
+  // Valeur avant/après
+  ancienneValeur: boolean("ancienneValeur").notNull(),
+  nouvelleValeur: boolean("nouvelleValeur").notNull(),
+  
+  // Métadonnées
+  modifiePar: int("modifiePar"),
+  commentaire: text("commentaire"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type HistoriqueClassement = typeof historiqueClassements.$inferSelect;
+export type InsertHistoriqueClassement = typeof historiqueClassements.$inferInsert;
+
+// ============================================================================
+// CELLULE DE SUIVI - ÉCARTS DE TRAITEMENT
+// ============================================================================
+
+export const ecartsSuivi = mysqlTable("ecarts_suivi", {
+  id: int("id").autoincrement().primaryKey(),
+  dumId: int("dumId").notNull(),
+  
+  // Action proposée par le système
+  actionProposee: mysqlEnum("actionProposee", [
+    "controle_documentaire",
+    "controle_physique", 
+    "prelevement",
+    "controle_physique_et_prelevement"
+  ]).notNull(),
+  
+  // Action réellement effectuée
+  actionEffectuee: mysqlEnum("actionEffectuee", [
+    "controle_documentaire",
+    "controle_physique",
+    "prelevement",
+    "controle_physique_et_prelevement",
+    "aucune"
+  ]).notNull(),
+  
+  // Règles qui ont proposé l'action
+  reglesAppliquees: json("reglesAppliquees").notNull(),
+  
+  // Justification de l'écart (si fournie)
+  justification: text("justification"),
+  
+  // Statut de revue
+  revue: boolean("revue").default(false).notNull(),
+  revuePar: int("revuePar"),
+  revueAt: timestamp("revueAt"),
+  
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type EcartSuivi = typeof ecartsSuivi.$inferSelect;
+export type InsertEcartSuivi = typeof ecartsSuivi.$inferInsert;

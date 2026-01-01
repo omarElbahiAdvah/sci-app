@@ -29,6 +29,10 @@ import AgenceDossierDetail from "@/pages/agence/AgenceDossierDetail";
 import ValidationHistory from "@/pages/ValidationHistory";
 import AdminNomenclature from "@/pages/AdminNomenclature";
 import AlertesDashboard from "@/pages/AlertesDashboard";
+import SimulateurRegles from "@/pages/SimulateurRegles";
+import EchantillonnageAleatoire from "@/pages/EchantillonnageAleatoire";
+import ModuleOCR from "@/pages/ModuleOCR";
+import ClassementImportateurs from "@/pages/ClassementImportateurs";
 
 function App() {
   const { user, loading } = useAuth();
@@ -83,6 +87,10 @@ function App() {
           <Route path="/validation-history" component={ValidationHistory} />
           <Route path="/admin-nomenclature" component={AdminNomenclature} />
           <Route path="/alertes-dashboard" component={AlertesDashboard} />
+          <Route path="/simulateur-regles" component={SimulateurRegles} />
+          <Route path="/echantillonnage" component={EchantillonnageAleatoire} />
+          <Route path="/module-ocr" component={ModuleOCR} />
+          <Route path="/classement-importateurs" component={ClassementImportateurs} />
               <Route path="/communication" component={Communication} />
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />

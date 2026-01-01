@@ -50,6 +50,13 @@
       "when": 1767276925010,
       "tag": "0006_broad_wind_dancer",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1767278022227,
+      "tag": "0007_talented_spitfire",
+      "breakpoints": true
     }
   ]
 }

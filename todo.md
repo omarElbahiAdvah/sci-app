@@ -409,3 +409,10 @@
 - [x] Vue dédiée pour le profil "Cellule de suivi"
 - [x] Suivi des DUM n'ayant pas suivi le circuit proposé
 - [x] Alertes pour les écarts entre proposition et action réelle
+
+## Phase 26: Corrections Bugs Production
+- [x] Page blanche sur le module Réception DUM après publication (mode démo activé)
+- [x] Tableau de bord vide - données non chargées en production (mode démo activé)
+- [x] Vérifier les erreurs de routage côté client (OK)
+- [x] Vérifier la connexion base de données en production (OK)
+- [x] Tester le chargement des données après corrections (OK)

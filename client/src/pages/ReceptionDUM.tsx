@@ -37,6 +37,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
+import { CodeSHAutocomplete, PaysAutocomplete } from "@/components/ui/autocomplete";
 
 // Types pour le formulaire
 interface DUMFormData {
@@ -1630,19 +1631,12 @@ export default function ReceptionDUM() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="codeSh">Code SH (Système Harmonisé) *</Label>
-                      <div className="relative">
-                        <Input
-                          id="codeSh"
-                          value={formData.codeSh}
-                          onChange={(e) => handleChange("codeSh", e.target.value)}
-                          onBlur={() => handleBlur("codeSh")}
-                          placeholder="Ex: 0201.10.00"
-                          className={hasError("codeSh") ? "border-red-500 focus:ring-red-500" : touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 ? "border-green-500" : ""}
-                        />
-                        {touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 && (
-                          <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
-                        )}
-                      </div>
+                      <CodeSHAutocomplete
+                        value={formData.codeSh}
+                        onChange={(value) => handleChange("codeSh", value)}
+                        onBlur={() => handleBlur("codeSh")}
+                        error={hasError("codeSh")}
+                      />
                       {touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 && (
                         <p className="text-xs text-green-600 flex items-center gap-1">
                           <Check className="h-3 w-3" /> Catégorie: {getSHCategory(formData.codeSh)}
@@ -1662,20 +1656,12 @@ export default function ReceptionDUM() {
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="paysOrigine">Pays d'origine *</Label>
-                      <div className="relative">
-                        <Input
-                          id="paysOrigine"
-                          value={formData.paysOrigine}
-                          onChange={(e) => handleChange("paysOrigine", e.target.value.toUpperCase())}
-                          onBlur={() => handleBlur("paysOrigine")}
-                          placeholder="Ex: FR, CN, US"
-                          maxLength={2}
-                          className={hasError("paysOrigine") ? "border-red-500 focus:ring-red-500" : touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 ? "border-green-500" : ""}
-                        />
-                        {touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 && (
-                          <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
-                        )}
-                      </div>
+                      <PaysAutocomplete
+                        value={formData.paysOrigine}
+                        onChange={(value) => handleChange("paysOrigine", value)}
+                        onBlur={() => handleBlur("paysOrigine")}
+                        error={hasError("paysOrigine")}
+                      />
                       {touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 && (
                         <p className="text-xs text-green-600 flex items-center gap-1">
                           <Check className="h-3 w-3" /> {getCountryName(formData.paysOrigine)}

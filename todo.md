@@ -328,3 +328,11 @@
 - [x] Modèle CSV téléchargeable pour import en masse
 - [x] Validation en temps réel (onBlur) pendant la saisie
 - [x] Historique des validations échouées avec analyse des erreurs fréquentes
+
+## Phase 22: Auto-complétion intelligente
+- [x] Créer les données de référence des codes SH (chapitres et positions)
+- [x] Créer les données de référence des pays (codes ISO et noms français)
+- [x] Créer un composant Autocomplete réutilisable avec recherche fuzzy
+- [x] Intégrer l'auto-complétion pour le champ Code SH
+- [x] Intégrer l'auto-complétion pour le champ Pays d'origine
+- [x] Ajouter la priorisation basée sur l'historique des saisies fréquentes (pays fréquents pour le commerce marocain)

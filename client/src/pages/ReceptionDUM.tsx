@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState, useRef } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,74 +6,355 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { toast as showToast } from "sonner";
-import { FileText, Upload, Plus, CheckCircle2, AlertCircle } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
+import { 
+  FileText, Upload, Plus, CheckCircle2, AlertCircle, Download, 
+  RefreshCw, Eye, Send, Trash2, FileSpreadsheet, Globe, Clock,
+  Building2, Package, MapPin, DollarSign, Scale, Ship, Plane,
+  Truck, AlertTriangle, Info, X, Check, ChevronRight
+} from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+
+// Types pour le formulaire
+interface DUMFormData {
+  // Informations générales
+  numeroDum: string;
+  dateDepot: string;
+  bureauDouane: string;
+  regimeDouanier: string;
+  typeDeclaration: string;
+  
+  // Importateur
+  importateur: string;
+  ice: string;
+  adresseImportateur: string;
+  villeImportateur: string;
+  telephoneImportateur: string;
+  emailImportateur: string;
+  
+  // Transitaire/Déclarant
+  transitaire: string;
+  iceTransitaire: string;
+  numeroAgrement: string;
+  
+  // Fournisseur/Exportateur
+  fournisseur: string;
+  paysFournisseur: string;
+  adresseFournisseur: string;
+  
+  // Marchandise
+  marchandise: string;
+  codeSh: string;
+  paysOrigine: string;
+  marque: string;
+  modele: string;
+  numeroSerie: string;
+  
+  // Quantités
+  poids: string;
+  poidsNet: string;
+  unite: string;
+  nombreColis: string;
+  typeColis: string;
+  
+  // Valeur
+  valeurFob: string;
+  valeurFret: string;
+  valeurAssurance: string;
+  valeurDouaniere: string;
+  devise: string;
+  tauxChange: string;
+  incoterm: string;
+  
+  // Transport
+  modeTransport: string;
+  paysProvenance: string;
+  portEmbarquement: string;
+  portDebarquement: string;
+  numeroConnaissement: string;
+  dateConnaissement: string;
+  nomNavire: string;
+  numeroVol: string;
+  
+  // Stockage
+  lieuStockage: string;
+  adresseStockage: string;
+  
+  // Documents
+  documents: string[];
+  
+  // Observations
+  observations: string;
+}
+
+// Valeurs initiales du formulaire
+const initialFormData: DUMFormData = {
+  numeroDum: "",
+  dateDepot: new Date().toISOString().split('T')[0],
+  bureauDouane: "",
+  regimeDouanier: "mise_consommation",
+  typeDeclaration: "import",
+  
+  importateur: "",
+  ice: "",
+  adresseImportateur: "",
+  villeImportateur: "",
+  telephoneImportateur: "",
+  emailImportateur: "",
+  
+  transitaire: "",
+  iceTransitaire: "",
+  numeroAgrement: "",
+  
+  fournisseur: "",
+  paysFournisseur: "",
+  adresseFournisseur: "",
+  
+  marchandise: "",
+  codeSh: "",
+  paysOrigine: "",
+  marque: "",
+  modele: "",
+  numeroSerie: "",
+  
+  poids: "",
+  poidsNet: "",
+  unite: "kg",
+  nombreColis: "",
+  typeColis: "carton",
+  
+  valeurFob: "",
+  valeurFret: "",
+  valeurAssurance: "",
+  valeurDouaniere: "",
+  devise: "USD",
+  tauxChange: "10.5",
+  incoterm: "FOB",
+  
+  modeTransport: "maritime",
+  paysProvenance: "",
+  portEmbarquement: "",
+  portDebarquement: "",
+  numeroConnaissement: "",
+  dateConnaissement: "",
+  nomNavire: "",
+  numeroVol: "",
+  
+  lieuStockage: "",
+  adresseStockage: "",
+  
+  documents: [],
+  
+  observations: "",
+};
+
+// Liste des bureaux de douane
+const bureauxDouane = [
+  "Casablanca Port",
+  "Casablanca Aéroport",
+  "Tanger Med",
+  "Tanger Ville",
+  "Agadir",
+  "Marrakech",
+  "Fès",
+  "Oujda",
+  "Nador",
+  "Laâyoune",
+  "Dakhla",
+];
+
+// Liste des régimes douaniers
+const regimesDouaniers = [
+  { value: "mise_consommation", label: "Mise à la consommation" },
+  { value: "admission_temporaire", label: "Admission temporaire" },
+  { value: "transit", label: "Transit" },
+  { value: "entrepot", label: "Entrepôt" },
+  { value: "perfectionnement_actif", label: "Perfectionnement actif" },
+  { value: "perfectionnement_passif", label: "Perfectionnement passif" },
+  { value: "zone_franche", label: "Zone franche" },
+];
+
+// Liste des incoterms
+const incoterms = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"];
+
+// Liste des devises
+const devises = [
+  { value: "USD", label: "Dollar US (USD)" },
+  { value: "EUR", label: "Euro (EUR)" },
+  { value: "GBP", label: "Livre Sterling (GBP)" },
+  { value: "CNY", label: "Yuan Chinois (CNY)" },
+  { value: "JPY", label: "Yen Japonais (JPY)" },
+  { value: "MAD", label: "Dirham Marocain (MAD)" },
+];
+
+// Liste des modes de transport
+const modesTransport = [
+  { value: "maritime", label: "Maritime", icon: Ship },
+  { value: "aerien", label: "Aérien", icon: Plane },
+  { value: "routier", label: "Routier", icon: Truck },
+  { value: "ferroviaire", label: "Ferroviaire", icon: Truck },
+];
+
+// Liste des types de colis
+const typesColis = [
+  { value: "carton", label: "Carton" },
+  { value: "palette", label: "Palette" },
+  { value: "conteneur", label: "Conteneur" },
+  { value: "vrac", label: "Vrac" },
+  { value: "sac", label: "Sac" },
+  { value: "fut", label: "Fût" },
+  { value: "caisse", label: "Caisse" },
+];
+
+// Validation des données
+interface ValidationError {
+  field: string;
+  message: string;
+}
+
+function validateForm(data: DUMFormData): ValidationError[] {
+  const errors: ValidationError[] = [];
+  
+  // Champs obligatoires
+  if (!data.numeroDum) errors.push({ field: "numeroDum", message: "Le numéro DUM est obligatoire" });
+  if (!data.bureauDouane) errors.push({ field: "bureauDouane", message: "Le bureau de douane est obligatoire" });
+  if (!data.importateur) errors.push({ field: "importateur", message: "Le nom de l'importateur est obligatoire" });
+  if (!data.ice) errors.push({ field: "ice", message: "L'ICE est obligatoire" });
+  if (!data.marchandise) errors.push({ field: "marchandise", message: "La description de la marchandise est obligatoire" });
+  if (!data.codeSh) errors.push({ field: "codeSh", message: "Le code SH est obligatoire" });
+  if (!data.paysOrigine) errors.push({ field: "paysOrigine", message: "Le pays d'origine est obligatoire" });
+  if (!data.poids) errors.push({ field: "poids", message: "Le poids est obligatoire" });
+  if (!data.valeurDouaniere) errors.push({ field: "valeurDouaniere", message: "La valeur douanière est obligatoire" });
+  if (!data.lieuStockage) errors.push({ field: "lieuStockage", message: "Le lieu de stockage est obligatoire" });
+  
+  // Validation du format ICE (15 chiffres)
+  if (data.ice && !/^\d{15}$/.test(data.ice)) {
+    errors.push({ field: "ice", message: "L'ICE doit contenir exactement 15 chiffres" });
+  }
+  
+  // Validation du code SH (format XX.XX.XX ou XXXXXXXX)
+  if (data.codeSh && !/^(\d{2}\.?\d{2}\.?\d{2,4}|\d{6,10})$/.test(data.codeSh.replace(/\./g, ''))) {
+    errors.push({ field: "codeSh", message: "Le code SH doit être au format valide (ex: 0201.10.00)" });
+  }
+  
+  // Validation des valeurs numériques
+  if (data.poids && (isNaN(parseFloat(data.poids)) || parseFloat(data.poids) <= 0)) {
+    errors.push({ field: "poids", message: "Le poids doit être un nombre positif" });
+  }
+  if (data.valeurDouaniere && (isNaN(parseFloat(data.valeurDouaniere)) || parseFloat(data.valeurDouaniere) <= 0)) {
+    errors.push({ field: "valeurDouaniere", message: "La valeur douanière doit être un nombre positif" });
+  }
+  
+  // Validation email
+  if (data.emailImportateur && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailImportateur)) {
+    errors.push({ field: "emailImportateur", message: "L'email n'est pas valide" });
+  }
+  
+  return errors;
+}
+
+// Interface pour l'import en masse
+interface ImportRow {
+  numeroDum: string;
+  importateur: string;
+  ice: string;
+  marchandise: string;
+  codeSh: string;
+  paysOrigine: string;
+  poids: string;
+  valeurDouaniere: string;
+  bureauDouane: string;
+  lieuStockage: string;
+  status: "pending" | "success" | "error";
+  error?: string;
+}
 
 export default function ReceptionDUM() {
-
   const utils = trpc.useUtils();
   
-  const [formData, setFormData] = useState({
-    numeroDum: "",
-    importateur: "",
-    ice: "",
-    marchandise: "",
-    codeSh: "",
-    paysOrigine: "",
-    valeurDouaniere: "",
-    poids: "",
-    unite: "kg",
-    bureauDouane: "",
-    lieuStockage: "",
-    observations: "",
-  });
-
+  // États
+  const [activeTab, setActiveTab] = useState("manuel");
+  const [formData, setFormData] = useState<DUMFormData>(initialFormData);
+  const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
+  const [showPreview, setShowPreview] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [createdDum, setCreatedDum] = useState<any>(null);
-  const [riskEvaluation, setRiskEvaluation] = useState<any>(null);
-
+  const [currentStep, setCurrentStep] = useState(1);
+  
+  // États pour l'import en masse
+  const [importRows, setImportRows] = useState<ImportRow[]>([]);
+  const [importProgress, setImportProgress] = useState(0);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  // États pour PortNet
+  const [portnetSearch, setPortnetSearch] = useState("");
+  const [portnetResults, setPortnetResults] = useState<any[]>([]);
+  const [isSearchingPortnet, setIsSearchingPortnet] = useState(false);
+  
+  // Récupérer les DUM récentes
+  const { data: recentDums } = trpc.dums.list.useQuery();
+  const recentReceptions = recentDums?.slice(0, 5) || [];
+  
+  // Mutation pour créer une DUM
   const createDumMutation = trpc.dums.create.useMutation({
     onSuccess: async (data) => {
       setCreatedDum(data);
-      
-      // Évaluer automatiquement le risque (sera fait en arrière-plan)
-      // L'évaluation sera visible dans la page de détail de la DUM
-      setRiskEvaluation({ score: 0, niveau: "En cours d'évaluation..." })
-      
+      setShowPreview(false);
       setShowResult(true);
-      showToast.success("DUM créée avec succès", {
-        description: "La déclaration a été enregistrée et évaluée automatiquement.",
+      toast.success("DUM créée avec succès", {
+        description: `La déclaration ${formData.numeroDum} a été enregistrée.`,
       });
       utils.dums.list.invalidate();
-
-      // Ne pas reset le formulaire immédiatement pour permettre la visualisation du résultat
-      // Le reset sera fait manuellement par l'utilisateur
-      /*setFormData({
-        numeroDum: "",
-        importateur: "",
-        ice: "",
-        marchandise: "",
-        codeSh: "",
-        paysOrigine: "",
-        valeurDouaniere: "",
-        poids: "",
-        unite: "kg",
-        bureauDouane: "",
-        lieuStockage: "",
-        observations: "",
-      });*/
     },
     onError: (error) => {
-      showToast.error("Erreur", {
+      toast.error("Erreur lors de la création", {
         description: error.message,
       });
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Gestion du formulaire
+  const handleChange = (field: keyof DUMFormData, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Effacer l'erreur de validation pour ce champ
+    setValidationErrors(prev => prev.filter(e => e.field !== field));
+  };
+
+  // Calcul automatique de la valeur douanière
+  const calculateValeurDouaniere = () => {
+    const fob = parseFloat(formData.valeurFob) || 0;
+    const fret = parseFloat(formData.valeurFret) || 0;
+    const assurance = parseFloat(formData.valeurAssurance) || 0;
+    const tauxChange = parseFloat(formData.tauxChange) || 1;
     
+    const total = (fob + fret + assurance) * tauxChange;
+    handleChange("valeurDouaniere", total.toFixed(2));
+  };
+
+  // Validation et prévisualisation
+  const handlePreview = () => {
+    const errors = validateForm(formData);
+    setValidationErrors(errors);
+    
+    if (errors.length === 0) {
+      setShowPreview(true);
+    } else {
+      toast.error("Formulaire incomplet", {
+        description: `${errors.length} erreur(s) de validation détectée(s)`,
+      });
+    }
+  };
+
+  // Soumission du formulaire
+  const handleSubmit = () => {
     createDumMutation.mutate({
       numeroDUM: formData.numeroDum,
       importateurNom: formData.importateur,
@@ -89,233 +370,1361 @@ export default function ReceptionDUM() {
     });
   };
 
-  const handleChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+  // Réinitialisation du formulaire
+  const resetForm = () => {
+    setFormData(initialFormData);
+    setValidationErrors([]);
+    setCurrentStep(1);
+    setShowResult(false);
+    setCreatedDum(null);
   };
+
+  // Import depuis fichier CSV/Excel
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      const lines = text.split('\n');
+      const headers = lines[0].split(';').map(h => h.trim().toLowerCase());
+      
+      const rows: ImportRow[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        
+        const values = lines[i].split(';').map(v => v.trim());
+        const row: ImportRow = {
+          numeroDum: values[headers.indexOf('numero_dum')] || values[0] || '',
+          importateur: values[headers.indexOf('importateur')] || values[1] || '',
+          ice: values[headers.indexOf('ice')] || values[2] || '',
+          marchandise: values[headers.indexOf('marchandise')] || values[3] || '',
+          codeSh: values[headers.indexOf('code_sh')] || values[4] || '',
+          paysOrigine: values[headers.indexOf('pays_origine')] || values[5] || '',
+          poids: values[headers.indexOf('poids')] || values[6] || '',
+          valeurDouaniere: values[headers.indexOf('valeur_douaniere')] || values[7] || '',
+          bureauDouane: values[headers.indexOf('bureau_douane')] || values[8] || '',
+          lieuStockage: values[headers.indexOf('lieu_stockage')] || values[9] || '',
+          status: "pending",
+        };
+        rows.push(row);
+      }
+      
+      setImportRows(rows);
+      toast.success(`${rows.length} ligne(s) chargée(s)`, {
+        description: "Vérifiez les données avant l'import",
+      });
+    };
+    reader.readAsText(file);
+  };
+
+  // Exécuter l'import en masse
+  const executeImport = async () => {
+    setIsImporting(true);
+    setImportProgress(0);
+    
+    const total = importRows.length;
+    let processed = 0;
+    
+    for (let i = 0; i < importRows.length; i++) {
+      const row = importRows[i];
+      try {
+        await createDumMutation.mutateAsync({
+          numeroDUM: row.numeroDum,
+          importateurNom: row.importateur,
+          importateurICE: row.ice,
+          descriptionMarchandise: row.marchandise,
+          codeSH: row.codeSh,
+          paysOrigine: row.paysOrigine,
+          valeurDouaniere: parseFloat(row.valeurDouaniere),
+          poids: parseFloat(row.poids),
+          unite: "kg",
+          bureauDouane: row.bureauDouane,
+          lieuStockage: row.lieuStockage,
+        });
+        
+        setImportRows(prev => prev.map((r, idx) => 
+          idx === i ? { ...r, status: "success" } : r
+        ));
+      } catch (error: any) {
+        setImportRows(prev => prev.map((r, idx) => 
+          idx === i ? { ...r, status: "error", error: error.message } : r
+        ));
+      }
+      
+      processed++;
+      setImportProgress((processed / total) * 100);
+    }
+    
+    setIsImporting(false);
+    utils.dums.list.invalidate();
+    
+    const successCount = importRows.filter(r => r.status === "success").length;
+    toast.success(`Import terminé`, {
+      description: `${successCount}/${total} DUM importée(s) avec succès`,
+    });
+  };
+
+  // Simulation recherche PortNet
+  const searchPortnet = () => {
+    if (!portnetSearch) return;
+    
+    setIsSearchingPortnet(true);
+    
+    // Simulation d'une recherche PortNet
+    setTimeout(() => {
+      setPortnetResults([
+        {
+          id: "PN-2024-001234",
+          numeroDum: "DUM-2024-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
+          importateur: "MAROC IMPORT SARL",
+          ice: "001234567890123",
+          marchandise: "Équipements électroniques",
+          codeSh: "8471.30.00",
+          paysOrigine: "Chine",
+          valeurDouaniere: 125000,
+          poids: 500,
+          bureauDouane: "Casablanca Port",
+          dateDepot: new Date().toISOString(),
+        },
+        {
+          id: "PN-2024-001235",
+          numeroDum: "DUM-2024-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
+          importateur: "ATLAS DISTRIBUTION",
+          ice: "001234567890124",
+          marchandise: "Pièces automobiles",
+          codeSh: "8708.99.00",
+          paysOrigine: "Allemagne",
+          valeurDouaniere: 85000,
+          poids: 1200,
+          bureauDouane: "Tanger Med",
+          dateDepot: new Date().toISOString(),
+        },
+      ]);
+      setIsSearchingPortnet(false);
+    }, 1500);
+  };
+
+  // Importer depuis PortNet
+  const importFromPortnet = (result: any) => {
+    setFormData({
+      ...initialFormData,
+      numeroDum: result.numeroDum,
+      importateur: result.importateur,
+      ice: result.ice,
+      marchandise: result.marchandise,
+      codeSh: result.codeSh,
+      paysOrigine: result.paysOrigine,
+      valeurDouaniere: result.valeurDouaniere.toString(),
+      poids: result.poids.toString(),
+      bureauDouane: result.bureauDouane,
+    });
+    setActiveTab("manuel");
+    toast.success("Données importées depuis PortNet", {
+      description: "Complétez les informations manquantes",
+    });
+  };
+
+  // Télécharger le modèle CSV
+  const downloadTemplate = () => {
+    const headers = "numero_dum;importateur;ice;marchandise;code_sh;pays_origine;poids;valeur_douaniere;bureau_douane;lieu_stockage";
+    const example = "DUM-2024-000001;EXEMPLE SARL;001234567890123;Produits alimentaires;0201.10.00;France;1000;50000;Casablanca Port;Zone industrielle";
+    const content = headers + "\n" + example;
+    
+    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "modele_import_dum.csv";
+    link.click();
+  };
+
+  // Vérifier si un champ a une erreur
+  const hasError = (field: string) => validationErrors.some(e => e.field === field);
+  const getError = (field: string) => validationErrors.find(e => e.field === field)?.message;
+
+  // Étapes du formulaire
+  const steps = [
+    { id: 1, title: "Informations générales", icon: FileText },
+    { id: 2, title: "Importateur & Transitaire", icon: Building2 },
+    { id: 3, title: "Marchandise", icon: Package },
+    { id: 4, title: "Valeur & Transport", icon: DollarSign },
+    { id: 5, title: "Stockage & Documents", icon: MapPin },
+  ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Réception DUM</h1>
-        <p className="text-muted-foreground mt-2">
-          Enregistrer une nouvelle Déclaration Unique de Marchandises
-        </p>
+      {/* En-tête */}
+      <div className="flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-bold">Réception DUM</h1>
+          <p className="text-muted-foreground mt-2">
+            Enregistrer une nouvelle Déclaration Unique de Marchandises
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={resetForm}>
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Réinitialiser
+          </Button>
+        </div>
       </div>
 
+      {/* Onglets principaux */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="manuel" className="flex items-center gap-2">
+            <FileText className="h-4 w-4" />
+            Saisie manuelle
+          </TabsTrigger>
+          <TabsTrigger value="portnet" className="flex items-center gap-2">
+            <Globe className="h-4 w-4" />
+            Import PortNet
+          </TabsTrigger>
+          <TabsTrigger value="masse" className="flex items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4" />
+            Import en masse
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Onglet Saisie manuelle */}
+        <TabsContent value="manuel" className="space-y-6">
+          {/* Indicateur d'étapes */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex justify-between items-center">
+                {steps.map((step, index) => (
+                  <div key={step.id} className="flex items-center">
+                    <button
+                      onClick={() => setCurrentStep(step.id)}
+                      className={`flex flex-col items-center ${
+                        currentStep === step.id
+                          ? "text-primary"
+                          : currentStep > step.id
+                          ? "text-green-600"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-full flex items-center justify-center border-2 ${
+                          currentStep === step.id
+                            ? "border-primary bg-primary/10"
+                            : currentStep > step.id
+                            ? "border-green-600 bg-green-100"
+                            : "border-muted"
+                        }`}
+                      >
+                        {currentStep > step.id ? (
+                          <Check className="h-5 w-5" />
+                        ) : (
+                          <step.icon className="h-5 w-5" />
+                        )}
+                      </div>
+                      <span className="text-xs mt-1 hidden md:block">{step.title}</span>
+                    </button>
+                    {index < steps.length - 1 && (
+                      <ChevronRight className="h-5 w-5 mx-2 text-muted-foreground" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Erreurs de validation */}
+          {validationErrors.length > 0 && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Erreurs de validation</AlertTitle>
+              <AlertDescription>
+                <ul className="list-disc list-inside mt-2">
+                  {validationErrors.map((error, idx) => (
+                    <li key={idx}>{error.message}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Formulaire par étapes */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                {steps[currentStep - 1].icon && React.createElement(steps[currentStep - 1].icon, { className: "h-5 w-5" })}
+                {steps[currentStep - 1].title}
+              </CardTitle>
+              <CardDescription>
+                Étape {currentStep} sur {steps.length}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Étape 1: Informations générales */}
+              {currentStep === 1 && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="numeroDum">Numéro DUM *</Label>
+                      <Input
+                        id="numeroDum"
+                        value={formData.numeroDum}
+                        onChange={(e) => handleChange("numeroDum", e.target.value)}
+                        placeholder="DUM-2024-XXXXXX"
+                        className={hasError("numeroDum") ? "border-red-500" : ""}
+                      />
+                      {hasError("numeroDum") && (
+                        <p className="text-xs text-red-500">{getError("numeroDum")}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="dateDepot">Date de dépôt *</Label>
+                      <Input
+                        id="dateDepot"
+                        type="date"
+                        value={formData.dateDepot}
+                        onChange={(e) => handleChange("dateDepot", e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="bureauDouane">Bureau de douane *</Label>
+                      <Select 
+                        value={formData.bureauDouane} 
+                        onValueChange={(value) => handleChange("bureauDouane", value)}
+                      >
+                        <SelectTrigger className={hasError("bureauDouane") ? "border-red-500" : ""}>
+                          <SelectValue placeholder="Sélectionner un bureau" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {bureauxDouane.map((bureau) => (
+                            <SelectItem key={bureau} value={bureau}>{bureau}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {hasError("bureauDouane") && (
+                        <p className="text-xs text-red-500">{getError("bureauDouane")}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="regimeDouanier">Régime douanier *</Label>
+                      <Select 
+                        value={formData.regimeDouanier} 
+                        onValueChange={(value) => handleChange("regimeDouanier", value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {regimesDouaniers.map((regime) => (
+                            <SelectItem key={regime.value} value={regime.value}>
+                              {regime.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="typeDeclaration">Type de déclaration *</Label>
+                    <Select 
+                      value={formData.typeDeclaration} 
+                      onValueChange={(value) => handleChange("typeDeclaration", value)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="import">Importation</SelectItem>
+                        <SelectItem value="export">Exportation</SelectItem>
+                        <SelectItem value="transit">Transit</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {/* Étape 2: Importateur & Transitaire */}
+              {currentStep === 2 && (
+                <div className="space-y-6">
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <Building2 className="h-4 w-4" />
+                      Importateur
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="importateur">Raison sociale *</Label>
+                        <Input
+                          id="importateur"
+                          value={formData.importateur}
+                          onChange={(e) => handleChange("importateur", e.target.value)}
+                          placeholder="Nom de l'entreprise"
+                          className={hasError("importateur") ? "border-red-500" : ""}
+                        />
+                        {hasError("importateur") && (
+                          <p className="text-xs text-red-500">{getError("importateur")}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="ice">ICE (15 chiffres) *</Label>
+                        <Input
+                          id="ice"
+                          value={formData.ice}
+                          onChange={(e) => handleChange("ice", e.target.value.replace(/\D/g, '').slice(0, 15))}
+                          placeholder="000000000000000"
+                          maxLength={15}
+                          className={hasError("ice") ? "border-red-500" : ""}
+                        />
+                        {hasError("ice") && (
+                          <p className="text-xs text-red-500">{getError("ice")}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="adresseImportateur">Adresse</Label>
+                        <Input
+                          id="adresseImportateur"
+                          value={formData.adresseImportateur}
+                          onChange={(e) => handleChange("adresseImportateur", e.target.value)}
+                          placeholder="Adresse complète"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="villeImportateur">Ville</Label>
+                        <Input
+                          id="villeImportateur"
+                          value={formData.villeImportateur}
+                          onChange={(e) => handleChange("villeImportateur", e.target.value)}
+                          placeholder="Ville"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="telephoneImportateur">Téléphone</Label>
+                        <Input
+                          id="telephoneImportateur"
+                          value={formData.telephoneImportateur}
+                          onChange={(e) => handleChange("telephoneImportateur", e.target.value)}
+                          placeholder="+212 5XX XX XX XX"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="emailImportateur">Email</Label>
+                        <Input
+                          id="emailImportateur"
+                          type="email"
+                          value={formData.emailImportateur}
+                          onChange={(e) => handleChange("emailImportateur", e.target.value)}
+                          placeholder="contact@entreprise.ma"
+                          className={hasError("emailImportateur") ? "border-red-500" : ""}
+                        />
+                        {hasError("emailImportateur") && (
+                          <p className="text-xs text-red-500">{getError("emailImportateur")}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <Building2 className="h-4 w-4" />
+                      Transitaire / Déclarant
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="transitaire">Nom du transitaire</Label>
+                        <Input
+                          id="transitaire"
+                          value={formData.transitaire}
+                          onChange={(e) => handleChange("transitaire", e.target.value)}
+                          placeholder="Nom du transitaire"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="iceTransitaire">ICE Transitaire</Label>
+                        <Input
+                          id="iceTransitaire"
+                          value={formData.iceTransitaire}
+                          onChange={(e) => handleChange("iceTransitaire", e.target.value.replace(/\D/g, '').slice(0, 15))}
+                          placeholder="000000000000000"
+                          maxLength={15}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="numeroAgrement">N° Agrément</Label>
+                        <Input
+                          id="numeroAgrement"
+                          value={formData.numeroAgrement}
+                          onChange={(e) => handleChange("numeroAgrement", e.target.value)}
+                          placeholder="N° agrément"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <Globe className="h-4 w-4" />
+                      Fournisseur / Exportateur
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="fournisseur">Nom du fournisseur</Label>
+                        <Input
+                          id="fournisseur"
+                          value={formData.fournisseur}
+                          onChange={(e) => handleChange("fournisseur", e.target.value)}
+                          placeholder="Nom du fournisseur"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="paysFournisseur">Pays</Label>
+                        <Input
+                          id="paysFournisseur"
+                          value={formData.paysFournisseur}
+                          onChange={(e) => handleChange("paysFournisseur", e.target.value)}
+                          placeholder="Pays du fournisseur"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="adresseFournisseur">Adresse</Label>
+                        <Input
+                          id="adresseFournisseur"
+                          value={formData.adresseFournisseur}
+                          onChange={(e) => handleChange("adresseFournisseur", e.target.value)}
+                          placeholder="Adresse du fournisseur"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Étape 3: Marchandise */}
+              {currentStep === 3 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="marchandise">Description de la marchandise *</Label>
+                    <Textarea
+                      id="marchandise"
+                      value={formData.marchandise}
+                      onChange={(e) => handleChange("marchandise", e.target.value)}
+                      placeholder="Description détaillée de la marchandise importée"
+                      rows={3}
+                      className={hasError("marchandise") ? "border-red-500" : ""}
+                    />
+                    {hasError("marchandise") && (
+                      <p className="text-xs text-red-500">{getError("marchandise")}</p>
+                    )}
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="codeSh">Code SH (Système Harmonisé) *</Label>
+                      <Input
+                        id="codeSh"
+                        value={formData.codeSh}
+                        onChange={(e) => handleChange("codeSh", e.target.value)}
+                        placeholder="Ex: 0201.10.00"
+                        className={hasError("codeSh") ? "border-red-500" : ""}
+                      />
+                      {hasError("codeSh") && (
+                        <p className="text-xs text-red-500">{getError("codeSh")}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="paysOrigine">Pays d'origine *</Label>
+                      <Input
+                        id="paysOrigine"
+                        value={formData.paysOrigine}
+                        onChange={(e) => handleChange("paysOrigine", e.target.value)}
+                        placeholder="Ex: France, Chine, USA"
+                        className={hasError("paysOrigine") ? "border-red-500" : ""}
+                      />
+                      {hasError("paysOrigine") && (
+                        <p className="text-xs text-red-500">{getError("paysOrigine")}</p>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="marque">Marque</Label>
+                      <Input
+                        id="marque"
+                        value={formData.marque}
+                        onChange={(e) => handleChange("marque", e.target.value)}
+                        placeholder="Marque du produit"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="modele">Modèle</Label>
+                      <Input
+                        id="modele"
+                        value={formData.modele}
+                        onChange={(e) => handleChange("modele", e.target.value)}
+                        placeholder="Modèle/Référence"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="numeroSerie">N° de série</Label>
+                      <Input
+                        id="numeroSerie"
+                        value={formData.numeroSerie}
+                        onChange={(e) => handleChange("numeroSerie", e.target.value)}
+                        placeholder="Numéro de série"
+                      />
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <h4 className="font-medium flex items-center gap-2">
+                    <Scale className="h-4 w-4" />
+                    Quantités
+                  </h4>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="poids">Poids brut *</Label>
+                      <Input
+                        id="poids"
+                        type="number"
+                        step="0.01"
+                        value={formData.poids}
+                        onChange={(e) => handleChange("poids", e.target.value)}
+                        placeholder="0.00"
+                        className={hasError("poids") ? "border-red-500" : ""}
+                      />
+                      {hasError("poids") && (
+                        <p className="text-xs text-red-500">{getError("poids")}</p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="poidsNet">Poids net</Label>
+                      <Input
+                        id="poidsNet"
+                        type="number"
+                        step="0.01"
+                        value={formData.poidsNet}
+                        onChange={(e) => handleChange("poidsNet", e.target.value)}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="unite">Unité *</Label>
+                      <Select value={formData.unite} onValueChange={(value) => handleChange("unite", value)}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="kg">Kilogrammes (kg)</SelectItem>
+                          <SelectItem value="t">Tonnes (t)</SelectItem>
+                          <SelectItem value="l">Litres (l)</SelectItem>
+                          <SelectItem value="u">Unités (u)</SelectItem>
+                          <SelectItem value="m3">Mètres cubes (m³)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="nombreColis">Nombre de colis</Label>
+                      <Input
+                        id="nombreColis"
+                        type="number"
+                        value={formData.nombreColis}
+                        onChange={(e) => handleChange("nombreColis", e.target.value)}
+                        placeholder="0"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="typeColis">Type de colis</Label>
+                    <Select value={formData.typeColis} onValueChange={(value) => handleChange("typeColis", value)}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {typesColis.map((type) => (
+                          <SelectItem key={type.value} value={type.value}>
+                            {type.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+
+              {/* Étape 4: Valeur & Transport */}
+              {currentStep === 4 && (
+                <div className="space-y-6">
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <DollarSign className="h-4 w-4" />
+                      Valeur
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="valeurFob">Valeur FOB</Label>
+                        <Input
+                          id="valeurFob"
+                          type="number"
+                          step="0.01"
+                          value={formData.valeurFob}
+                          onChange={(e) => handleChange("valeurFob", e.target.value)}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="valeurFret">Fret</Label>
+                        <Input
+                          id="valeurFret"
+                          type="number"
+                          step="0.01"
+                          value={formData.valeurFret}
+                          onChange={(e) => handleChange("valeurFret", e.target.value)}
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="valeurAssurance">Assurance</Label>
+                        <Input
+                          id="valeurAssurance"
+                          type="number"
+                          step="0.01"
+                          value={formData.valeurAssurance}
+                          onChange={(e) => handleChange("valeurAssurance", e.target.value)}
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="devise">Devise</Label>
+                        <Select value={formData.devise} onValueChange={(value) => handleChange("devise", value)}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {devises.map((d) => (
+                              <SelectItem key={d.value} value={d.value}>
+                                {d.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="tauxChange">Taux de change</Label>
+                        <Input
+                          id="tauxChange"
+                          type="number"
+                          step="0.0001"
+                          value={formData.tauxChange}
+                          onChange={(e) => handleChange("tauxChange", e.target.value)}
+                          placeholder="10.5"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="incoterm">Incoterm</Label>
+                        <Select value={formData.incoterm} onValueChange={(value) => handleChange("incoterm", value)}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {incoterms.map((inc) => (
+                              <SelectItem key={inc} value={inc}>
+                                {inc}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="valeurDouaniere">Valeur douanière (MAD) *</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="valeurDouaniere"
+                            type="number"
+                            step="0.01"
+                            value={formData.valeurDouaniere}
+                            onChange={(e) => handleChange("valeurDouaniere", e.target.value)}
+                            placeholder="0.00"
+                            className={hasError("valeurDouaniere") ? "border-red-500" : ""}
+                          />
+                          <Button type="button" variant="outline" size="icon" onClick={calculateValeurDouaniere} title="Calculer">
+                            <RefreshCw className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        {hasError("valeurDouaniere") && (
+                          <p className="text-xs text-red-500">{getError("valeurDouaniere")}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <Ship className="h-4 w-4" />
+                      Transport
+                    </h4>
+                    
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                      {modesTransport.map((mode) => (
+                        <button
+                          key={mode.value}
+                          type="button"
+                          onClick={() => handleChange("modeTransport", mode.value)}
+                          className={`p-4 border rounded-lg flex flex-col items-center gap-2 transition-colors ${
+                            formData.modeTransport === mode.value
+                              ? "border-primary bg-primary/10"
+                              : "hover:border-primary/50"
+                          }`}
+                        >
+                          <mode.icon className="h-6 w-6" />
+                          <span className="text-sm">{mode.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="paysProvenance">Pays de provenance</Label>
+                        <Input
+                          id="paysProvenance"
+                          value={formData.paysProvenance}
+                          onChange={(e) => handleChange("paysProvenance", e.target.value)}
+                          placeholder="Pays de provenance"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="portEmbarquement">Port/Aéroport d'embarquement</Label>
+                        <Input
+                          id="portEmbarquement"
+                          value={formData.portEmbarquement}
+                          onChange={(e) => handleChange("portEmbarquement", e.target.value)}
+                          placeholder="Port ou aéroport d'embarquement"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="portDebarquement">Port/Aéroport de débarquement</Label>
+                        <Input
+                          id="portDebarquement"
+                          value={formData.portDebarquement}
+                          onChange={(e) => handleChange("portDebarquement", e.target.value)}
+                          placeholder="Port ou aéroport de débarquement"
+                        />
+                      </div>
+                      {formData.modeTransport === "maritime" && (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="numeroConnaissement">N° Connaissement (B/L)</Label>
+                            <Input
+                              id="numeroConnaissement"
+                              value={formData.numeroConnaissement}
+                              onChange={(e) => handleChange("numeroConnaissement", e.target.value)}
+                              placeholder="Numéro du connaissement"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="dateConnaissement">Date connaissement</Label>
+                            <Input
+                              id="dateConnaissement"
+                              type="date"
+                              value={formData.dateConnaissement}
+                              onChange={(e) => handleChange("dateConnaissement", e.target.value)}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="nomNavire">Nom du navire</Label>
+                            <Input
+                              id="nomNavire"
+                              value={formData.nomNavire}
+                              onChange={(e) => handleChange("nomNavire", e.target.value)}
+                              placeholder="Nom du navire"
+                            />
+                          </div>
+                        </>
+                      )}
+                      {formData.modeTransport === "aerien" && (
+                        <div className="space-y-2">
+                          <Label htmlFor="numeroVol">N° de vol / LTA</Label>
+                          <Input
+                            id="numeroVol"
+                            value={formData.numeroVol}
+                            onChange={(e) => handleChange("numeroVol", e.target.value)}
+                            placeholder="Numéro de vol ou LTA"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Étape 5: Stockage & Documents */}
+              {currentStep === 5 && (
+                <div className="space-y-6">
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <MapPin className="h-4 w-4" />
+                      Lieu de stockage
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="lieuStockage">Nom du lieu de stockage *</Label>
+                        <Input
+                          id="lieuStockage"
+                          value={formData.lieuStockage}
+                          onChange={(e) => handleChange("lieuStockage", e.target.value)}
+                          placeholder="Ex: Entrepôt sous douane, Zone franche..."
+                          className={hasError("lieuStockage") ? "border-red-500" : ""}
+                        />
+                        {hasError("lieuStockage") && (
+                          <p className="text-xs text-red-500">{getError("lieuStockage")}</p>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="adresseStockage">Adresse complète</Label>
+                        <Input
+                          id="adresseStockage"
+                          value={formData.adresseStockage}
+                          onChange={(e) => handleChange("adresseStockage", e.target.value)}
+                          placeholder="Adresse du lieu de stockage"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div>
+                    <h4 className="font-medium mb-4 flex items-center gap-2">
+                      <Upload className="h-4 w-4" />
+                      Documents joints
+                    </h4>
+                    <div className="border-2 border-dashed rounded-lg p-8 text-center">
+                      <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                      <p className="text-sm text-muted-foreground mb-2">
+                        Glissez-déposez vos documents ici ou cliquez pour parcourir
+                      </p>
+                      <p className="text-xs text-muted-foreground mb-4">
+                        Formats acceptés: PDF, JPG, PNG (max 10 MB par fichier)
+                      </p>
+                      <div className="flex flex-wrap justify-center gap-2 text-xs text-muted-foreground mb-4">
+                        <Badge variant="outline">Facture commerciale</Badge>
+                        <Badge variant="outline">Connaissement</Badge>
+                        <Badge variant="outline">Certificat d'origine</Badge>
+                        <Badge variant="outline">Liste de colisage</Badge>
+                        <Badge variant="outline">Certificat sanitaire</Badge>
+                      </div>
+                      <Button type="button" variant="outline">
+                        <Plus className="h-4 w-4 mr-2" />
+                        Ajouter des documents
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  <Separator />
+                  
+                  <div className="space-y-2">
+                    <Label htmlFor="observations">Observations</Label>
+                    <Textarea
+                      id="observations"
+                      value={formData.observations}
+                      onChange={(e) => handleChange("observations", e.target.value)}
+                      placeholder="Informations complémentaires, remarques particulières..."
+                      rows={4}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Navigation entre étapes */}
+              <div className="flex justify-between pt-6">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setCurrentStep(Math.max(1, currentStep - 1))}
+                  disabled={currentStep === 1}
+                >
+                  Précédent
+                </Button>
+                
+                <div className="flex gap-2">
+                  {currentStep < steps.length ? (
+                    <Button
+                      type="button"
+                      onClick={() => setCurrentStep(currentStep + 1)}
+                    >
+                      Suivant
+                      <ChevronRight className="h-4 w-4 ml-2" />
+                    </Button>
+                  ) : (
+                    <Button type="button" onClick={handlePreview}>
+                      <Eye className="h-4 w-4 mr-2" />
+                      Prévisualiser
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Onglet Import PortNet */}
+        <TabsContent value="portnet" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5" />
+                Import depuis PortNet
+              </CardTitle>
+              <CardDescription>
+                Recherchez et importez une DUM depuis le système PortNet
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex gap-4">
+                <div className="flex-1">
+                  <Input
+                    placeholder="Rechercher par numéro DUM, ICE ou référence PortNet..."
+                    value={portnetSearch}
+                    onChange={(e) => setPortnetSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && searchPortnet()}
+                  />
+                </div>
+                <Button onClick={searchPortnet} disabled={isSearchingPortnet}>
+                  {isSearchingPortnet ? (
+                    <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Globe className="h-4 w-4 mr-2" />
+                  )}
+                  Rechercher
+                </Button>
+              </div>
+              
+              {portnetResults.length > 0 && (
+                <div className="space-y-4">
+                  <h4 className="font-medium">Résultats de recherche</h4>
+                  <div className="space-y-2">
+                    {portnetResults.map((result) => (
+                      <Card key={result.id} className="cursor-pointer hover:border-primary transition-colors">
+                        <CardContent className="p-4">
+                          <div className="flex justify-between items-start">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline">{result.id}</Badge>
+                                <span className="font-medium">{result.numeroDum}</span>
+                              </div>
+                              <p className="text-sm text-muted-foreground">{result.importateur}</p>
+                              <p className="text-sm">{result.marchandise}</p>
+                              <div className="flex gap-4 text-xs text-muted-foreground">
+                                <span>Code SH: {result.codeSh}</span>
+                                <span>Origine: {result.paysOrigine}</span>
+                                <span>Valeur: {result.valeurDouaniere.toLocaleString()} MAD</span>
+                              </div>
+                            </div>
+                            <Button size="sm" onClick={() => importFromPortnet(result)}>
+                              <Download className="h-4 w-4 mr-2" />
+                              Importer
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
+              
+              {portnetResults.length === 0 && portnetSearch && !isSearchingPortnet && (
+                <Alert>
+                  <Info className="h-4 w-4" />
+                  <AlertTitle>Aucun résultat</AlertTitle>
+                  <AlertDescription>
+                    Aucune DUM trouvée pour cette recherche. Vérifiez les critères ou utilisez la saisie manuelle.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Onglet Import en masse */}
+        <TabsContent value="masse" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileSpreadsheet className="h-5 w-5" />
+                Import en masse
+              </CardTitle>
+              <CardDescription>
+                Importez plusieurs DUM à partir d'un fichier CSV ou Excel
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex gap-4">
+                <Button variant="outline" onClick={downloadTemplate}>
+                  <Download className="h-4 w-4 mr-2" />
+                  Télécharger le modèle CSV
+                </Button>
+                <div className="flex-1">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <Button onClick={() => fileInputRef.current?.click()}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Charger un fichier
+                  </Button>
+                </div>
+              </div>
+              
+              {importRows.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <h4 className="font-medium">{importRows.length} ligne(s) chargée(s)</h4>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => setImportRows([])}
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Effacer
+                      </Button>
+                      <Button
+                        onClick={executeImport}
+                        disabled={isImporting}
+                      >
+                        {isImporting ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Import en cours...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-4 w-4 mr-2" />
+                            Lancer l'import
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  {isImporting && (
+                    <div className="space-y-2">
+                      <Progress value={importProgress} />
+                      <p className="text-sm text-muted-foreground text-center">
+                        {Math.round(importProgress)}% - Import en cours...
+                      </p>
+                    </div>
+                  )}
+                  
+                  <ScrollArea className="h-[400px]">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Statut</TableHead>
+                          <TableHead>N° DUM</TableHead>
+                          <TableHead>Importateur</TableHead>
+                          <TableHead>ICE</TableHead>
+                          <TableHead>Marchandise</TableHead>
+                          <TableHead>Valeur</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {importRows.map((row, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell>
+                              {row.status === "pending" && (
+                                <Badge variant="outline">En attente</Badge>
+                              )}
+                              {row.status === "success" && (
+                                <Badge className="bg-green-100 text-green-800">
+                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                  Importé
+                                </Badge>
+                              )}
+                              {row.status === "error" && (
+                                <Badge variant="destructive">
+                                  <AlertCircle className="h-3 w-3 mr-1" />
+                                  Erreur
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono text-sm">{row.numeroDum}</TableCell>
+                            <TableCell>{row.importateur}</TableCell>
+                            <TableCell className="font-mono text-sm">{row.ice}</TableCell>
+                            <TableCell className="max-w-[200px] truncate">{row.marchandise}</TableCell>
+                            <TableCell>{parseFloat(row.valeurDouaniere).toLocaleString()} MAD</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </ScrollArea>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Historique des réceptions récentes */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5" />
-            Formulaire de déclaration
+            <Clock className="h-5 w-5" />
+            Réceptions récentes
           </CardTitle>
-          <CardDescription>
-            Remplissez tous les champs obligatoires pour enregistrer la DUM
-          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Informations générales */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Informations générales</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="numeroDum">Numéro DUM *</Label>
-                  <Input
-                    id="numeroDum"
-                    value={formData.numeroDum}
-                    onChange={(e) => handleChange("numeroDum", e.target.value)}
-                    placeholder="DUM-2024-XXXXXX"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bureauDouane">Bureau de douane *</Label>
-                  <Input
-                    id="bureauDouane"
-                    value={formData.bureauDouane}
-                    onChange={(e) => handleChange("bureauDouane", e.target.value)}
-                    placeholder="Ex: Casablanca Port"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Informations importateur */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Importateur</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="importateur">Nom de l'importateur *</Label>
-                  <Input
-                    id="importateur"
-                    value={formData.importateur}
-                    onChange={(e) => handleChange("importateur", e.target.value)}
-                    placeholder="Raison sociale"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="ice">ICE *</Label>
-                  <Input
-                    id="ice"
-                    value={formData.ice}
-                    onChange={(e) => handleChange("ice", e.target.value)}
-                    placeholder="000000000000000"
-                    maxLength={15}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Informations marchandise */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Marchandise</h3>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="marchandise">Description de la marchandise *</Label>
-                  <Textarea
-                    id="marchandise"
-                    value={formData.marchandise}
-                    onChange={(e) => handleChange("marchandise", e.target.value)}
-                    placeholder="Description détaillée de la marchandise"
-                    rows={3}
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="codeSh">Code SH *</Label>
-                    <Input
-                      id="codeSh"
-                      value={formData.codeSh}
-                      onChange={(e) => handleChange("codeSh", e.target.value)}
-                      placeholder="Ex: 0201.10.00"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="paysOrigine">Pays d'origine *</Label>
-                    <Input
-                      id="paysOrigine"
-                      value={formData.paysOrigine}
-                      onChange={(e) => handleChange("paysOrigine", e.target.value)}
-                      placeholder="Ex: France"
-                      required
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Quantités et valeur */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Quantités et valeur</h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="poids">Poids *</Label>
-                  <Input
-                    id="poids"
-                    type="number"
-                    step="0.01"
-                    value={formData.poids}
-                    onChange={(e) => handleChange("poids", e.target.value)}
-                    placeholder="0.00"
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="unite">Unité *</Label>
-                  <Select value={formData.unite} onValueChange={(value) => handleChange("unite", value)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="kg">Kilogrammes (kg)</SelectItem>
-                      <SelectItem value="t">Tonnes (t)</SelectItem>
-                      <SelectItem value="l">Litres (l)</SelectItem>
-                      <SelectItem value="u">Unités (u)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="valeurDouaniere">Valeur douanière (MAD) *</Label>
-                  <Input
-                    id="valeurDouaniere"
-                    type="number"
-                    step="0.01"
-                    value={formData.valeurDouaniere}
-                    onChange={(e) => handleChange("valeurDouaniere", e.target.value)}
-                    placeholder="0.00"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Stockage */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Stockage</h3>
-              <div className="space-y-2">
-                <Label htmlFor="lieuStockage">Lieu de stockage *</Label>
-                <Input
-                  id="lieuStockage"
-                  value={formData.lieuStockage}
-                  onChange={(e) => handleChange("lieuStockage", e.target.value)}
-                  placeholder="Adresse du lieu de stockage"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Observations */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Observations</h3>
-              <div className="space-y-2">
-                <Label htmlFor="observations">Observations (optionnel)</Label>
-                <Textarea
-                  id="observations"
-                  value={formData.observations}
-                  onChange={(e) => handleChange("observations", e.target.value)}
-                  placeholder="Informations complémentaires"
-                  rows={3}
-                />
-              </div>
-            </div>
-
-            {/* Documents */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Documents justificatifs</h3>
-              <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-sm text-muted-foreground mb-2">
-                  Glissez-déposez vos documents ici ou cliquez pour parcourir
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Formats acceptés: PDF, JPG, PNG (max 10 MB par fichier)
-                </p>
-                <Button type="button" variant="outline" className="mt-4">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Ajouter des documents
-                </Button>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end gap-4 pt-4">
-              <Button type="button" variant="outline" onClick={() => window.history.back()}>
-                Annuler
-              </Button>
-              <Button type="submit" disabled={createDumMutation.isPending}>
-                {createDumMutation.isPending ? "Enregistrement..." : "Enregistrer la DUM"}
-              </Button>
-            </div>
-          </form>
+          {recentReceptions.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>N° DUM</TableHead>
+                  <TableHead>Importateur</TableHead>
+                  <TableHead>Marchandise</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Statut</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentReceptions.map((dum: any) => (
+                  <TableRow key={dum.id} className="cursor-pointer hover:bg-muted/50" onClick={() => window.location.href = `/dum/${dum.id}`}>
+                    <TableCell className="font-mono">{dum.numeroDUM}</TableCell>
+                    <TableCell>{dum.importateurNom}</TableCell>
+                    <TableCell className="max-w-[200px] truncate">{dum.descriptionMarchandise}</TableCell>
+                    <TableCell>{new Date(dum.dateReception).toLocaleDateString('fr-FR')}</TableCell>
+                    <TableCell>
+                      <Badge variant={dum.statut === 'en_attente' ? 'outline' : 'default'}>
+                        {dum.statut === 'en_attente' ? 'En attente' : dum.statut}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <p className="text-center text-muted-foreground py-8">
+              Aucune réception récente
+            </p>
+          )}
         </CardContent>
       </Card>
 
-      {/* Modal de résultat */}
+      {/* Dialog de prévisualisation */}
+      <Dialog open={showPreview} onOpenChange={setShowPreview}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="h-5 w-5" />
+              Prévisualisation de la DUM
+            </DialogTitle>
+            <DialogDescription>
+              Vérifiez les informations avant de soumettre la déclaration
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            {/* Informations générales */}
+            <div>
+              <h4 className="font-medium mb-2 text-primary">Informations générales</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">N° DUM:</span> {formData.numeroDum}</div>
+                <div><span className="text-muted-foreground">Date:</span> {formData.dateDepot}</div>
+                <div><span className="text-muted-foreground">Bureau:</span> {formData.bureauDouane}</div>
+                <div><span className="text-muted-foreground">Régime:</span> {regimesDouaniers.find(r => r.value === formData.regimeDouanier)?.label}</div>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Importateur */}
+            <div>
+              <h4 className="font-medium mb-2 text-primary">Importateur</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Raison sociale:</span> {formData.importateur}</div>
+                <div><span className="text-muted-foreground">ICE:</span> {formData.ice}</div>
+                <div><span className="text-muted-foreground">Adresse:</span> {formData.adresseImportateur || '-'}</div>
+                <div><span className="text-muted-foreground">Ville:</span> {formData.villeImportateur || '-'}</div>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Marchandise */}
+            <div>
+              <h4 className="font-medium mb-2 text-primary">Marchandise</h4>
+              <div className="space-y-2 text-sm">
+                <div><span className="text-muted-foreground">Description:</span> {formData.marchandise}</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div><span className="text-muted-foreground">Code SH:</span> {formData.codeSh}</div>
+                  <div><span className="text-muted-foreground">Origine:</span> {formData.paysOrigine}</div>
+                  <div><span className="text-muted-foreground">Poids:</span> {formData.poids} {formData.unite}</div>
+                  <div><span className="text-muted-foreground">Colis:</span> {formData.nombreColis || '-'} {formData.typeColis}</div>
+                </div>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Valeur */}
+            <div>
+              <h4 className="font-medium mb-2 text-primary">Valeur</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div><span className="text-muted-foreground">Valeur douanière:</span> <strong>{parseFloat(formData.valeurDouaniere).toLocaleString()} MAD</strong></div>
+                <div><span className="text-muted-foreground">Incoterm:</span> {formData.incoterm}</div>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Stockage */}
+            <div>
+              <h4 className="font-medium mb-2 text-primary">Stockage</h4>
+              <div className="text-sm">
+                <div><span className="text-muted-foreground">Lieu:</span> {formData.lieuStockage}</div>
+                {formData.adresseStockage && (
+                  <div><span className="text-muted-foreground">Adresse:</span> {formData.adresseStockage}</div>
+                )}
+              </div>
+            </div>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPreview(false)}>
+              Modifier
+            </Button>
+            <Button onClick={handleSubmit} disabled={createDumMutation.isPending}>
+              {createDumMutation.isPending ? (
+                <>
+                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                  Enregistrement...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4 mr-2" />
+                  Confirmer et enregistrer
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de résultat */}
       <Dialog open={showResult} onOpenChange={setShowResult}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -341,15 +1750,13 @@ export default function ReceptionDUM() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Marchandise</span>
-                  <span className="text-sm">{createdDum.descriptionMarchandise}</span>
+                  <span className="text-sm truncate max-w-[200px]">{createdDum.descriptionMarchandise}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-sm font-medium">Statut</span>
-                  <span className="text-sm">
-                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                      En attente
-                    </span>
-                  </span>
+                  <Badge variant="outline" className="bg-yellow-100 text-yellow-800">
+                    En attente
+                  </Badge>
                 </div>
               </div>
 
@@ -357,33 +1764,16 @@ export default function ReceptionDUM() {
                 <Button 
                   variant="outline" 
                   className="flex-1"
-                  onClick={() => {
-                    setShowResult(false);
-                    // Reset form
-                    setFormData({
-                      numeroDum: "",
-                      importateur: "",
-                      ice: "",
-                      marchandise: "",
-                      codeSh: "",
-                      paysOrigine: "",
-                      valeurDouaniere: "",
-                      poids: "",
-                      unite: "kg",
-                      bureauDouane: "",
-                      lieuStockage: "",
-                      observations: "",
-                    });
-                  }}
+                  onClick={resetForm}
                 >
+                  <Plus className="h-4 w-4 mr-2" />
                   Nouvelle DUM
                 </Button>
                 <Button 
                   className="flex-1"
-                  onClick={() => {
-                    window.location.href = `/dum/${createdDum.id}`;
-                  }}
+                  onClick={() => window.location.href = `/dum/${createdDum.id}`}
                 >
+                  <Eye className="h-4 w-4 mr-2" />
                   Voir les détails
                 </Button>
               </div>

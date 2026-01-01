@@ -433,3 +433,7 @@
 - [x] Créer et intégrer le favicon à partir du logo du Ministère
 - [x] Personnaliser la palette de couleurs (rouge et vert marocain)
 - [x] Ajouter un pied de page avec coordonnées officielles et mentions légales
+
+## Phase 30: Bug Réception DUM en production
+- [x] Corriger le routage /reception vs /reception-dum (lien de navigation corrigé)
+- [x] Le module affiche "en cours de développement" au lieu du formulaire complet (routes placeholder supprimées)

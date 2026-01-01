@@ -111,46 +111,9 @@ function App() {
           <Route path="/agence/dossiers" component={AgenceDossiers} />
           <Route path="/agence/dossiers/:id" component={AgenceDossierDetail} />
         
-        {/* Routes placeholder - à implémenter */}
+        {/* Redirections pour compatibilité */}
         <Route path="/reception">
-          <PlaceholderPage title="Réception DUM" description="Module de réception et enregistrement des déclarations" />
-        </Route>
-        
-        <Route path="/affectation">
-          <PlaceholderPage title="Affectation" description="Module d'affectation automatique aux organismes" />
-        </Route>
-        
-        <Route path="/controle-documentaire">
-          <PlaceholderPage title="Contrôle documentaire" description="Module de contrôle des documents" />
-        </Route>
-        
-        <Route path="/controle-physique">
-          <PlaceholderPage title="Contrôle physique" description="Module de contrôle physique des marchandises" />
-        </Route>
-        
-        <Route path="/controle-analyse">
-          <PlaceholderPage title="Contrôle analyse" description="Module de contrôle d'analyse en laboratoire" />
-        </Route>
-        
-        <Route path="/mise-en-conformite">
-          <PlaceholderPage title="Mise en conformité" description="Module de gestion des non-conformités" />
-        </Route>
-        
-        <Route path="/organismes">
-          <PlaceholderPage title="Organismes" description="Gestion des organismes de contrôle" />
-        </Route>
-        
-        <Route path="/rapports">
-          <PlaceholderPage title="Rapports" description="Statistiques et tableaux de bord" />
-        </Route>
-        
-        <Route path="/dum/:id">
-          {(params) => (
-            <PlaceholderPage 
-              title={`DUM #${params.id}`} 
-              description="Détails de la déclaration unique de marchandises" 
-            />
-          )}
+          <Redirect to="/reception-dum" />
         </Route>
         
         {/* 404 */}

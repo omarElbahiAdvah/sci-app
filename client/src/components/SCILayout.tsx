@@ -63,7 +63,7 @@ export function SCILayout({ children }: SCILayoutProps) {
     },
     {
       title: "Réception DUM",
-      href: "/reception",
+      href: "/reception-dum",
       icon: FileText,
       roles: ["admin", "agent_cellule"],
     },

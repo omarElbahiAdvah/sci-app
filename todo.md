@@ -423,3 +423,8 @@
 - [x] Affecter les DUM aux différents organismes (ONSSA, EACCE, ONP, DMP, IMANOR)
 - [x] Ajouter des notifications de démonstration (5 notifications)
 - [x] Vérifier que le tableau de bord affiche des statistiques réalistes
+
+## Phase 28: Branding officiel
+- [x] Remplacer le logo SCI Maroc par le logo officiel du Ministère de l'Industrie et du Commerce
+- [x] Mettre à jour le titre de l'application
+- [x] Ajuster le composant SCILayout

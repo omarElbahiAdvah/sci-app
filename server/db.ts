@@ -1207,3 +1207,184 @@ export async function getNomenclatureStats() {
     avecControles: Number(stats.avecControles),
   };
 }
+
+
+// ============================================================================
+// HELPERS PORTNET IMPORTS
+// ============================================================================
+
+export async function getPortnetImports(filters?: {
+  statut?: string;
+  limit?: number;
+  offset?: number;
+}) {
+  let query = db.select().from(schema.portnetImports);
+  
+  if (filters?.statut) {
+    query = query.where(eq(schema.portnetImports.statut, filters.statut as any)) as any;
+  }
+  
+  return query
+    .orderBy(desc(schema.portnetImports.createdAt))
+    .limit(filters?.limit || 50)
+    .offset(filters?.offset || 0);
+}
+
+export async function getPortnetImportById(id: number) {
+  const results = await db.select()
+    .from(schema.portnetImports)
+    .where(eq(schema.portnetImports.id, id));
+  return results[0];
+}
+
+export async function getPortnetImportByReference(reference: string) {
+  const results = await db.select()
+    .from(schema.portnetImports)
+    .where(eq(schema.portnetImports.referencePortnet, reference));
+  return results[0];
+}
+
+export async function createPortnetImport(data: schema.InsertPortnetImport) {
+  const result = await db.insert(schema.portnetImports).values(data);
+  return result[0].insertId;
+}
+
+export async function updatePortnetImport(id: number, data: Partial<schema.InsertPortnetImport>) {
+  await db.update(schema.portnetImports)
+    .set(data)
+    .where(eq(schema.portnetImports.id, id));
+}
+
+export async function getPortnetImportsStats() {
+  const [stats] = await db.select({
+    total: count(),
+    enAttente: sql<number>`SUM(CASE WHEN ${schema.portnetImports.statut} = 'en_attente' THEN 1 ELSE 0 END)`,
+    importes: sql<number>`SUM(CASE WHEN ${schema.portnetImports.statut} = 'importe' THEN 1 ELSE 0 END)`,
+    rejetes: sql<number>`SUM(CASE WHEN ${schema.portnetImports.statut} = 'rejete' THEN 1 ELSE 0 END)`,
+    erreurs: sql<number>`SUM(CASE WHEN ${schema.portnetImports.statut} = 'erreur' THEN 1 ELSE 0 END)`,
+  }).from(schema.portnetImports);
+
+  return {
+    total: stats.total,
+    enAttente: Number(stats.enAttente),
+    importes: Number(stats.importes),
+    rejetes: Number(stats.rejetes),
+    erreurs: Number(stats.erreurs),
+  };
+}
+
+// Simuler la récupération de DUM depuis PortNet
+export function simulatePortnetFetch(searchQuery?: string): any[] {
+  // Données simulées représentant des DUM en attente sur PortNet
+  const portnetData = [
+    {
+      referencePortnet: "PN-2026-" + Date.now().toString().slice(-6) + "-001",
+      numeroDUM: "DUM-2026-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      importateur: "MAROC IMPORT SARL",
+      ice: "001234567890123",
+      marchandise: "Équipements électroniques - Ordinateurs portables",
+      codeSH: "8471.30.00",
+      paysOrigine: "CN",
+      valeurDouaniere: 125000,
+      poids: 500,
+      unite: "kg",
+      bureauDouane: "Casablanca Port",
+      dateDepot: new Date().toISOString(),
+      modeTransport: "maritime",
+      incoterm: "FOB",
+      devise: "USD",
+      fournisseur: "Shenzhen Electronics Co.",
+      paysFournisseur: "CN",
+    },
+    {
+      referencePortnet: "PN-2026-" + Date.now().toString().slice(-6) + "-002",
+      numeroDUM: "DUM-2026-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      importateur: "ATLAS DISTRIBUTION",
+      ice: "001234567890124",
+      marchandise: "Pièces automobiles - Plaquettes de frein",
+      codeSH: "8708.30.00",
+      paysOrigine: "DE",
+      valeurDouaniere: 85000,
+      poids: 1200,
+      unite: "kg",
+      bureauDouane: "Tanger Med",
+      dateDepot: new Date().toISOString(),
+      modeTransport: "maritime",
+      incoterm: "CIF",
+      devise: "EUR",
+      fournisseur: "Bosch GmbH",
+      paysFournisseur: "DE",
+    },
+    {
+      referencePortnet: "PN-2026-" + Date.now().toString().slice(-6) + "-003",
+      numeroDUM: "DUM-2026-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      importateur: "FOOD IMPORT MAROC",
+      ice: "001234567890125",
+      marchandise: "Produits laitiers - Fromages affinés",
+      codeSH: "0406.90.00",
+      paysOrigine: "FR",
+      valeurDouaniere: 250000,
+      poids: 5000,
+      unite: "kg",
+      bureauDouane: "Casablanca Port",
+      dateDepot: new Date().toISOString(),
+      modeTransport: "maritime",
+      incoterm: "CFR",
+      devise: "EUR",
+      fournisseur: "Fromageries Bel",
+      paysFournisseur: "FR",
+    },
+    {
+      referencePortnet: "PN-2026-" + Date.now().toString().slice(-6) + "-004",
+      numeroDUM: "DUM-2026-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      importateur: "PHARMA DISTRIBUTION MAROC",
+      ice: "001234567890126",
+      marchandise: "Médicaments - Antibiotiques génériques",
+      codeSH: "3004.10.00",
+      paysOrigine: "IN",
+      valeurDouaniere: 450000,
+      poids: 800,
+      unite: "kg",
+      bureauDouane: "Casablanca Aéroport",
+      dateDepot: new Date().toISOString(),
+      modeTransport: "aerien",
+      incoterm: "CIP",
+      devise: "USD",
+      fournisseur: "Sun Pharma Industries",
+      paysFournisseur: "IN",
+    },
+    {
+      referencePortnet: "PN-2026-" + Date.now().toString().slice(-6) + "-005",
+      numeroDUM: "DUM-2026-" + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      importateur: "TEXTILE MAROC SARL",
+      ice: "001234567890127",
+      marchandise: "Tissus synthétiques - Polyester",
+      codeSH: "5407.10.00",
+      paysOrigine: "TR",
+      valeurDouaniere: 180000,
+      poids: 3500,
+      unite: "kg",
+      bureauDouane: "Tanger Med",
+      dateDepot: new Date().toISOString(),
+      modeTransport: "routier",
+      incoterm: "DAP",
+      devise: "EUR",
+      fournisseur: "Istanbul Tekstil AS",
+      paysFournisseur: "TR",
+    },
+  ];
+
+  // Filtrer si une recherche est spécifiée
+  if (searchQuery) {
+    const query = searchQuery.toLowerCase();
+    return portnetData.filter(d => 
+      d.referencePortnet.toLowerCase().includes(query) ||
+      d.numeroDUM.toLowerCase().includes(query) ||
+      d.importateur.toLowerCase().includes(query) ||
+      d.ice.includes(query) ||
+      d.marchandise.toLowerCase().includes(query)
+    );
+  }
+
+  return portnetData;
+}

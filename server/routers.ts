@@ -1538,6 +1538,121 @@ export const appRouter = router({
       }),
   }),
 
+  // Router pour l'intégration PortNet
+  portnet: router({
+    // Rechercher des DUM sur PortNet (simulation)
+    search: publicProcedure
+      .input(z.object({ query: z.string().optional() }))
+      .query(async ({ input }) => {
+        return db.simulatePortnetFetch(input.query);
+      }),
+
+    // Récupérer les DUM en attente d'import
+    pending: publicProcedure.query(async () => {
+      return await db.getPortnetImports({ statut: "en_attente" });
+    }),
+
+    // Récupérer l'historique des imports
+    history: publicProcedure
+      .input(z.object({
+        statut: z.string().optional(),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.getPortnetImports(input);
+      }),
+
+    // Statistiques des imports
+    stats: publicProcedure.query(async () => {
+      return await db.getPortnetImportsStats();
+    }),
+
+    // Importer une DUM depuis PortNet
+    import: protectedProcedure
+      .input(z.object({
+        referencePortnet: z.string(),
+        donneesPortnet: z.any(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        // Vérifier si déjà importé
+        const existing = await db.getPortnetImportByReference(input.referencePortnet);
+        if (existing && existing.statut === "importe") {
+          throw new TRPCError({ code: "CONFLICT", message: "Cette DUM a déjà été importée" });
+        }
+
+        // Créer l'enregistrement d'import
+        const importId = await db.createPortnetImport({
+          referencePortnet: input.referencePortnet,
+          numeroDUM: input.donneesPortnet.numeroDUM,
+          statut: "en_attente",
+          donneesPortnet: input.donneesPortnet,
+          importePar: ctx.user.id,
+        });
+
+        return { success: true, importId };
+      }),
+
+    // Valider et créer la DUM depuis l'import
+    validate: protectedProcedure
+      .input(z.object({
+        importId: z.number(),
+        donneesValidees: z.any(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const portnetImport = await db.getPortnetImportById(input.importId);
+        if (!portnetImport) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Import non trouvé" });
+        }
+
+        try {
+          // Créer la DUM
+          const dumId = await db.createDUM({
+            numeroDUM: input.donneesValidees.numeroDUM || portnetImport.numeroDUM || `DUM-${Date.now()}`,
+            importateurNom: input.donneesValidees.importateur,
+            importateurICE: input.donneesValidees.ice,
+            descriptionMarchandise: input.donneesValidees.marchandise,
+            codeSH: input.donneesValidees.codeSH,
+            paysOrigine: input.donneesValidees.paysOrigine,
+            valeurDouaniere: input.donneesValidees.valeurDouaniere?.toString(),
+            poids: input.donneesValidees.poids?.toString(),
+            unite: input.donneesValidees.unite || "kg",
+            bureauDouane: input.donneesValidees.bureauDouane,
+            statut: "en_attente",
+          });
+
+          // Mettre à jour l'import
+          await db.updatePortnetImport(input.importId, {
+            statut: "importe",
+            dateImport: new Date(),
+            dumId: dumId,
+          });
+
+          return { success: true, dumId };
+        } catch (error: any) {
+          await db.updatePortnetImport(input.importId, {
+            statut: "erreur",
+            erreurDetails: error.message,
+          });
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: error.message });
+        }
+      }),
+
+    // Rejeter un import
+    reject: protectedProcedure
+      .input(z.object({
+        importId: z.number(),
+        motif: z.string(),
+      }))
+      .mutation(async ({ input }) => {
+        await db.updatePortnetImport(input.importId, {
+          statut: "rejete",
+          motifRejet: input.motif,
+        });
+        return { success: true };
+      }),
+  }),
+
   // Router pour l'upload de fichiers
   upload: router({
     // Upload d'un fichier (base64)

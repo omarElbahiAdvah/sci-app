@@ -347,3 +347,25 @@
 - [x] Intégrer la nomenclature douanière marocaine complète (96 entrées: chapitres et positions)
 - [x] Ajouter les contrôles requis par catégorie de produit (sanitaires, phytosanitaires, vétérinaires, qualité)
 - [x] Créer une interface d'administration pour gérer la nomenclature (via API tRPC)
+## Phase 24: Fonctionnalités avancées de gestion
+
+### Interface d'administration de la nomenclature
+- [x] Créer la page AdminNomenclature avec liste paginée des codes SH
+- [x] Formulaire d'ajout/modification de codes SH
+- [x] Import en masse de codes SH depuis fichier CSV
+- [x] Gestion des règles de validation croisée (CRUD)
+- [x] Filtres par chapitre, type de contrôle requis
+
+### Import automatique depuis PortNet
+- [x] Créer un service de simulation d'API PortNet
+- [x] Endpoint pour récupérer les DUM en attente
+- [x] Pré-remplissage automatique du formulaire depuis PortNet
+- [x] Validation et confirmation avant import
+- [x] Historique des imports PortNet
+
+### Tableau de bord des alertes
+- [x] Page dédiée aux alertes de validation croisée
+- [x] Statistiques des combinaisons code SH/pays bloquées
+- [x] Graphiques de tendances (alertes par période)
+- [x] Top 10 des combinaisons les plus fréquemment alertées
+- [x] Export des données d'alertes en Excel

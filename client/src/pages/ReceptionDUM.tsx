@@ -1072,63 +1072,74 @@ export default function ReceptionDUM() {
     });
   };
 
-  // Simulation recherche PortNet
-  const searchPortnet = () => {
-    if (!portnetSearch) return;
-    
-    setIsSearchingPortnet(true);
-    
-    // Simulation d'une recherche PortNet
-    setTimeout(() => {
-      setPortnetResults([
-        {
-          id: "PN-2024-001234",
-          numeroDum: "DUM-2024-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
-          importateur: "MAROC IMPORT SARL",
-          ice: "001234567890123",
-          marchandise: "Équipements électroniques",
-          codeSh: "8471.30.00",
-          paysOrigine: "Chine",
-          valeurDouaniere: 125000,
-          poids: 500,
-          bureauDouane: "Casablanca Port",
-          dateDepot: new Date().toISOString(),
-        },
-        {
-          id: "PN-2024-001235",
-          numeroDum: "DUM-2024-" + Math.random().toString(36).substr(2, 6).toUpperCase(),
-          importateur: "ATLAS DISTRIBUTION",
-          ice: "001234567890124",
-          marchandise: "Pièces automobiles",
-          codeSh: "8708.99.00",
-          paysOrigine: "Allemagne",
-          valeurDouaniere: 85000,
-          poids: 1200,
-          bureauDouane: "Tanger Med",
-          dateDepot: new Date().toISOString(),
-        },
-      ]);
+  // Recherche PortNet via API
+  const { data: portnetSearchResults, refetch: refetchPortnet, isLoading: isLoadingPortnet } = 
+    trpc.portnet.search.useQuery(
+      { query: portnetSearch },
+      { enabled: false }
+    );
+
+  const searchPortnet = async () => {
+    if (!portnetSearch) {
+      // Si pas de recherche, charger toutes les DUM disponibles
+      setIsSearchingPortnet(true);
+      await refetchPortnet();
       setIsSearchingPortnet(false);
-    }, 1500);
+    } else {
+      setIsSearchingPortnet(true);
+      await refetchPortnet();
+      setIsSearchingPortnet(false);
+    }
   };
+
+  // Mettre à jour les résultats quand la recherche change
+  React.useEffect(() => {
+    if (portnetSearchResults) {
+      setPortnetResults(portnetSearchResults.map((r: any) => ({
+        id: r.referencePortnet,
+        numeroDum: r.numeroDUM,
+        importateur: r.importateur,
+        ice: r.ice,
+        marchandise: r.marchandise,
+        codeSh: r.codeSH,
+        paysOrigine: r.paysOrigine,
+        valeurDouaniere: r.valeurDouaniere,
+        poids: r.poids,
+        bureauDouane: r.bureauDouane,
+        dateDepot: r.dateDepot,
+        modeTransport: r.modeTransport,
+        incoterm: r.incoterm,
+        devise: r.devise,
+        fournisseur: r.fournisseur,
+        paysFournisseur: r.paysFournisseur,
+      })));
+    }
+  }, [portnetSearchResults]);
 
   // Importer depuis PortNet
   const importFromPortnet = (result: any) => {
     setFormData({
       ...initialFormData,
-      numeroDum: result.numeroDum,
-      importateur: result.importateur,
-      ice: result.ice,
-      marchandise: result.marchandise,
-      codeSh: result.codeSh,
-      paysOrigine: result.paysOrigine,
-      valeurDouaniere: result.valeurDouaniere.toString(),
-      poids: result.poids.toString(),
-      bureauDouane: result.bureauDouane,
+      numeroDum: result.numeroDum || "",
+      importateur: result.importateur || "",
+      ice: result.ice || "",
+      marchandise: result.marchandise || "",
+      codeSh: result.codeSh || "",
+      paysOrigine: result.paysOrigine || "",
+      valeurDouaniere: result.valeurDouaniere?.toString() || "",
+      poids: result.poids?.toString() || "",
+      bureauDouane: result.bureauDouane || "",
+      modeTransport: result.modeTransport || "",
+      incoterm: result.incoterm || "",
+      devise: result.devise || "MAD",
+      fournisseur: result.fournisseur || "",
+      paysFournisseur: result.paysFournisseur || "",
+      unite: "kg",
     });
     setActiveTab("manuel");
+    setCurrentStep(1); // Revenir à l'étape 1 pour vérifier les données
     toast.success("Données importées depuis PortNet", {
-      description: "Complétez les informations manquantes",
+      description: `Référence: ${result.id}. Vérifiez et complétez les informations.`,
     });
   };
 

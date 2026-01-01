@@ -589,3 +589,33 @@ export const nomenclatureDouaniere = mysqlTable("nomenclature_douaniere", {
 
 export type NomenclatureDouaniere = typeof nomenclatureDouaniere.$inferSelect;
 export type InsertNomenclatureDouaniere = typeof nomenclatureDouaniere.$inferInsert;
+
+// ============================================================================
+// IMPORTS PORTNET
+// ============================================================================
+
+export const portnetImports = mysqlTable("portnet_imports", {
+  id: int("id").autoincrement().primaryKey(),
+  referencePortnet: varchar("referencePortnet", { length: 100 }).notNull(),
+  numeroDUM: varchar("numeroDUM", { length: 100 }),
+  statut: mysqlEnum("statut", ["en_attente", "importe", "rejete", "erreur"]).default("en_attente").notNull(),
+  
+  // Données brutes reçues de PortNet
+  donneesPortnet: json("donneesPortnet").notNull(),
+  
+  // Informations de traitement
+  importePar: int("importePar"), // userId
+  dateImport: timestamp("dateImport"),
+  motifRejet: text("motifRejet"),
+  erreurDetails: text("erreurDetails"),
+  
+  // DUM créée si import réussi
+  dumId: int("dumId"),
+  
+  // Métadonnées
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type PortnetImport = typeof portnetImports.$inferSelect;
+export type InsertPortnetImport = typeof portnetImports.$inferInsert;

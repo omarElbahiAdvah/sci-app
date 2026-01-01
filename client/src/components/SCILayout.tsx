@@ -134,6 +134,18 @@ export function SCILayout({ children }: SCILayoutProps) {
       icon: FileWarning,
       roles: ["admin", "agent_cellule"],
     },
+    {
+      title: "Admin Nomenclature",
+      href: "/admin-nomenclature",
+      icon: Settings,
+      roles: ["admin"],
+    },
+    {
+      title: "Alertes Dashboard",
+      href: "/alertes-dashboard",
+      icon: AlertTriangle,
+      roles: ["admin", "agent_cellule"],
+    },
   ];
 
   // Afficher tous les éléments de navigation en mode démo

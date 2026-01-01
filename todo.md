@@ -437,3 +437,10 @@
 ## Phase 30: Bug Réception DUM en production
 - [x] Corriger le routage /reception vs /reception-dum (lien de navigation corrigé)
 - [x] Le module affiche "en cours de développement" au lieu du formulaire complet (routes placeholder supprimées)
+
+## Phase 31: Données de contrôle et mise en conformité
+- [x] Créer des contrôles documentaires avec résultats variés (conforme, non-conforme, en attente)
+- [x] Créer des contrôles physiques avec inspections et prélèvements
+- [x] Créer des analyses en laboratoire avec paramètres et résultats
+- [x] Créer des mises en conformité avec actions correctives
+- [x] Lier les contrôles aux DUM existantes pour un scénario complet

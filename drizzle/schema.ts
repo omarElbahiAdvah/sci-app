@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, boolean, json } from "drizzle-orm/mysql-core";
+import { int, mysqlEnum, mysqlTable, text, timestamp, varchar, decimal, boolean, json, date } from "drizzle-orm/mysql-core";
 
 /**
  * Schéma de base de données pour le Système de Contrôle à l'Importation (SCI)
@@ -472,3 +472,120 @@ export const validationHistory = mysqlTable("validation_history", {
 
 export type ValidationHistory = typeof validationHistory.$inferSelect;
 export type InsertValidationHistory = typeof validationHistory.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES SAISIES UTILISATEUR (APPRENTISSAGE AUTO-COMPLÉTION)
+// ============================================================================
+
+export const userInputHistory = mysqlTable("user_input_history", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Utilisateur
+  userId: int("userId").notNull(),
+  userType: mysqlEnum("userType", ["agent", "importateur"]).notNull(),
+  
+  // Type de champ et valeur saisie
+  fieldType: mysqlEnum("fieldType", ["code_sh", "pays_origine", "pays_provenance", "pays_fournisseur", "bureau_douane", "incoterm"]).notNull(),
+  fieldValue: varchar("fieldValue", { length: 50 }).notNull(),
+  
+  // Contexte de la saisie (pour améliorer les suggestions)
+  contextCodeSH: varchar("contextCodeSH", { length: 20 }), // Code SH associé (pour suggestions pays)
+  contextPays: varchar("contextPays", { length: 5 }), // Pays associé (pour suggestions code SH)
+  
+  // Compteur d'utilisation
+  usageCount: int("usageCount").default(1).notNull(),
+  
+  // Dernière utilisation
+  lastUsedAt: timestamp("lastUsedAt").defaultNow().notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type UserInputHistory = typeof userInputHistory.$inferSelect;
+export type InsertUserInputHistory = typeof userInputHistory.$inferInsert;
+
+// ============================================================================
+// RÈGLES DE VALIDATION CROISÉE CODE SH / PAYS
+// ============================================================================
+
+export const crossValidationRules = mysqlTable("cross_validation_rules", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Type de règle
+  ruleType: mysqlEnum("ruleType", ["interdit", "restriction", "surveillance", "alerte"]).notNull(),
+  
+  // Critères de la règle
+  codeSHPattern: varchar("codeSHPattern", { length: 20 }), // Pattern de code SH (ex: "02*" pour toutes les viandes)
+  paysCode: varchar("paysCode", { length: 5 }), // Code pays ISO
+  paysGroupe: varchar("paysGroupe", { length: 50 }), // Groupe de pays (ex: "UE", "MAGHREB", "SANCTIONS")
+  
+  // Description et motif
+  description: text("description").notNull(),
+  motifReglementaire: text("motifReglementaire"), // Référence réglementaire
+  
+  // Dates de validité
+  dateDebut: date("dateDebut"),
+  dateFin: date("dateFin"),
+  
+  // Statut
+  actif: boolean("actif").default(true).notNull(),
+  
+  // Métadonnées
+  createdBy: int("createdBy"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type CrossValidationRule = typeof crossValidationRules.$inferSelect;
+export type InsertCrossValidationRule = typeof crossValidationRules.$inferInsert;
+
+// ============================================================================
+// NOMENCLATURE DOUANIÈRE MAROCAINE (CODES SH COMPLETS)
+// ============================================================================
+
+export const nomenclatureDouaniere = mysqlTable("nomenclature_douaniere", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Code SH complet (jusqu'à 10 chiffres)
+  codeSH: varchar("codeSH", { length: 20 }).notNull().unique(),
+  
+  // Hiérarchie
+  chapitre: varchar("chapitre", { length: 2 }).notNull(), // 2 premiers chiffres
+  position: varchar("position", { length: 4 }), // 4 premiers chiffres
+  sousPosition: varchar("sousPosition", { length: 6 }), // 6 premiers chiffres
+  ligneNationale: varchar("ligneNationale", { length: 10 }), // Code complet marocain
+  
+  // Descriptions
+  descriptionFr: text("descriptionFr").notNull(),
+  descriptionAr: text("descriptionAr"),
+  descriptionEn: text("descriptionEn"),
+  
+  // Informations tarifaires
+  droitImport: decimal("droitImport", { precision: 5, scale: 2 }), // Pourcentage
+  tva: decimal("tva", { precision: 5, scale: 2 }),
+  taxeParafiscale: decimal("taxeParafiscale", { precision: 5, scale: 2 }),
+  
+  // Contrôles requis
+  controlesSanitaires: boolean("controlesSanitaires").default(false),
+  controlesPhytosanitaires: boolean("controlesPhytosanitaires").default(false),
+  controlesQualite: boolean("controlesQualite").default(false),
+  controlesVeterinaires: boolean("controlesVeterinaires").default(false),
+  licenceRequise: boolean("licenceRequise").default(false),
+  
+  // Organisme de contrôle principal
+  organismeControleId: int("organismeControleId"),
+  
+  // Mots-clés pour la recherche
+  keywords: text("keywords"),
+  
+  // Statut
+  actif: boolean("actif").default(true).notNull(),
+  
+  // Métadonnées
+  sourceReference: varchar("sourceReference", { length: 100 }), // Référence officielle
+  dateEntreeVigueur: date("dateEntreeVigueur"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type NomenclatureDouaniere = typeof nomenclatureDouaniere.$inferSelect;
+export type InsertNomenclatureDouaniere = typeof nomenclatureDouaniere.$inferInsert;

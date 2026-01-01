@@ -858,3 +858,352 @@ export async function getErreursFrequentes(limit: number = 10) {
       suggestion: data.suggestion,
     }));
 }
+
+// ============================================================================
+// HELPERS APPRENTISSAGE DES SAISIES UTILISATEUR
+// ============================================================================
+
+type FieldType = "code_sh" | "pays_origine" | "pays_provenance" | "pays_fournisseur" | "bureau_douane" | "incoterm";
+type UserType = "agent" | "importateur";
+
+export async function recordUserInput(
+  userId: number,
+  userType: UserType,
+  fieldType: FieldType,
+  fieldValue: string,
+  context?: { codeSH?: string; pays?: string }
+) {
+  // Vérifier si une entrée existe déjà pour cet utilisateur et cette valeur
+  const existing = await db.select()
+    .from(schema.userInputHistory)
+    .where(and(
+      eq(schema.userInputHistory.userId, userId),
+      eq(schema.userInputHistory.userType, userType),
+      eq(schema.userInputHistory.fieldType, fieldType),
+      eq(schema.userInputHistory.fieldValue, fieldValue)
+    ))
+    .limit(1);
+
+  if (existing.length > 0) {
+    // Mettre à jour le compteur et la date de dernière utilisation
+    await db.update(schema.userInputHistory)
+      .set({
+        usageCount: sql`${schema.userInputHistory.usageCount} + 1`,
+        lastUsedAt: new Date(),
+        contextCodeSH: context?.codeSH || existing[0].contextCodeSH,
+        contextPays: context?.pays || existing[0].contextPays,
+      })
+      .where(eq(schema.userInputHistory.id, existing[0].id));
+  } else {
+    // Créer une nouvelle entrée
+    await db.insert(schema.userInputHistory).values({
+      userId,
+      userType,
+      fieldType,
+      fieldValue,
+      contextCodeSH: context?.codeSH,
+      contextPays: context?.pays,
+      usageCount: 1,
+      lastUsedAt: new Date(),
+    });
+  }
+}
+
+export async function getUserFrequentInputs(
+  userId: number,
+  userType: UserType,
+  fieldType: FieldType,
+  limit: number = 10,
+  context?: { codeSH?: string; pays?: string }
+) {
+  // Construire les conditions de base
+  const conditions = [
+    eq(schema.userInputHistory.userId, userId),
+    eq(schema.userInputHistory.userType, userType),
+    eq(schema.userInputHistory.fieldType, fieldType),
+  ];
+
+  // Ajouter les conditions de contexte si fournies
+  if (context?.codeSH) {
+    conditions.push(
+      or(
+        eq(schema.userInputHistory.contextCodeSH, context.codeSH),
+        sql`${schema.userInputHistory.contextCodeSH} IS NULL`
+      )!
+    );
+  }
+  if (context?.pays) {
+    conditions.push(
+      or(
+        eq(schema.userInputHistory.contextPays, context.pays),
+        sql`${schema.userInputHistory.contextPays} IS NULL`
+      )!
+    );
+  }
+
+  // Récupérer les entrées les plus fréquentes
+  return db.select({
+    fieldValue: schema.userInputHistory.fieldValue,
+    usageCount: schema.userInputHistory.usageCount,
+    lastUsedAt: schema.userInputHistory.lastUsedAt,
+    contextCodeSH: schema.userInputHistory.contextCodeSH,
+    contextPays: schema.userInputHistory.contextPays,
+  })
+    .from(schema.userInputHistory)
+    .where(and(...conditions))
+    .orderBy(desc(schema.userInputHistory.usageCount), desc(schema.userInputHistory.lastUsedAt))
+    .limit(limit);
+}
+
+export async function getGlobalFrequentInputs(
+  fieldType: FieldType,
+  limit: number = 20
+) {
+  // Agrégation des saisies les plus fréquentes tous utilisateurs confondus
+  const results = await db.select({
+    fieldValue: schema.userInputHistory.fieldValue,
+    totalUsage: sql<number>`SUM(${schema.userInputHistory.usageCount})`.as('totalUsage'),
+    userCount: sql<number>`COUNT(DISTINCT ${schema.userInputHistory.userId})`.as('userCount'),
+  })
+    .from(schema.userInputHistory)
+    .where(eq(schema.userInputHistory.fieldType, fieldType))
+    .groupBy(schema.userInputHistory.fieldValue)
+    .orderBy(desc(sql`totalUsage`))
+    .limit(limit);
+
+  return results.map(r => ({
+    fieldValue: r.fieldValue,
+    totalUsage: Number(r.totalUsage),
+    userCount: Number(r.userCount),
+  }));
+}
+
+// ============================================================================
+// HELPERS VALIDATION CROISÉE CODE SH / PAYS
+// ============================================================================
+
+export async function getCrossValidationRules(filters?: {
+  codeSH?: string;
+  paysCode?: string;
+  ruleType?: "interdit" | "restriction" | "surveillance" | "alerte";
+  actif?: boolean;
+}) {
+  const conditions = [];
+
+  if (filters?.actif !== undefined) {
+    conditions.push(eq(schema.crossValidationRules.actif, filters.actif));
+  } else {
+    conditions.push(eq(schema.crossValidationRules.actif, true));
+  }
+
+  // Vérifier si le code SH correspond au pattern
+  if (filters?.codeSH) {
+    conditions.push(
+      or(
+        sql`${filters.codeSH} LIKE CONCAT(REPLACE(${schema.crossValidationRules.codeSHPattern}, '*', '%'))`,
+        sql`${schema.crossValidationRules.codeSHPattern} IS NULL`
+      )!
+    );
+  }
+
+  // Vérifier si le pays correspond
+  if (filters?.paysCode) {
+    conditions.push(
+      or(
+        eq(schema.crossValidationRules.paysCode, filters.paysCode),
+        sql`${schema.crossValidationRules.paysCode} IS NULL`
+      )!
+    );
+  }
+
+  if (filters?.ruleType) {
+    conditions.push(eq(schema.crossValidationRules.ruleType, filters.ruleType));
+  }
+
+  // Vérifier les dates de validité
+  const today = new Date().toISOString().split('T')[0];
+  conditions.push(
+    or(
+      sql`${schema.crossValidationRules.dateDebut} IS NULL`,
+      sql`${schema.crossValidationRules.dateDebut} <= ${today}`
+    )!
+  );
+  conditions.push(
+    or(
+      sql`${schema.crossValidationRules.dateFin} IS NULL`,
+      sql`${schema.crossValidationRules.dateFin} >= ${today}`
+    )!
+  );
+
+  return db.select()
+    .from(schema.crossValidationRules)
+    .where(and(...conditions))
+    .orderBy(
+      asc(sql`FIELD(${schema.crossValidationRules.ruleType}, 'interdit', 'restriction', 'surveillance', 'alerte')`),
+      desc(schema.crossValidationRules.createdAt)
+    );
+}
+
+export async function checkCrossValidation(codeSH: string, paysCode: string) {
+  // Récupérer toutes les règles applicables
+  const rules = await getCrossValidationRules({
+    codeSH,
+    paysCode,
+    actif: true,
+  });
+
+  // Filtrer les règles qui correspondent réellement
+  const matchingRules = rules.filter(rule => {
+    // Vérifier le pattern code SH
+    if (rule.codeSHPattern) {
+      const pattern = rule.codeSHPattern.replace(/\*/g, '');
+      if (!codeSH.startsWith(pattern)) {
+        return false;
+      }
+    }
+
+    // Vérifier le pays
+    if (rule.paysCode && rule.paysCode !== paysCode) {
+      return false;
+    }
+
+    return true;
+  });
+
+  return {
+    hasIssues: matchingRules.length > 0,
+    rules: matchingRules.map(rule => ({
+      id: rule.id,
+      type: rule.ruleType,
+      description: rule.description,
+      motifReglementaire: rule.motifReglementaire,
+    })),
+    isBlocked: matchingRules.some(r => r.ruleType === 'interdit'),
+    hasRestrictions: matchingRules.some(r => r.ruleType === 'restriction'),
+    requiresSurveillance: matchingRules.some(r => r.ruleType === 'surveillance'),
+    hasAlerts: matchingRules.some(r => r.ruleType === 'alerte'),
+  };
+}
+
+export async function createCrossValidationRule(data: schema.InsertCrossValidationRule) {
+  const result = await db.insert(schema.crossValidationRules).values(data);
+  return result[0].insertId;
+}
+
+export async function updateCrossValidationRule(id: number, data: Partial<schema.InsertCrossValidationRule>) {
+  await db.update(schema.crossValidationRules).set(data).where(eq(schema.crossValidationRules.id, id));
+}
+
+export async function deleteCrossValidationRule(id: number) {
+  await db.update(schema.crossValidationRules)
+    .set({ actif: false })
+    .where(eq(schema.crossValidationRules.id, id));
+}
+
+// ============================================================================
+// HELPERS NOMENCLATURE DOUANIÈRE
+// ============================================================================
+
+export async function searchNomenclature(query: string, limit: number = 20) {
+  const normalizedQuery = query.trim();
+  
+  if (!normalizedQuery) {
+    return [];
+  }
+
+  // Recherche par code ou par description
+  const results = await db.select()
+    .from(schema.nomenclatureDouaniere)
+    .where(
+      and(
+        eq(schema.nomenclatureDouaniere.actif, true),
+        or(
+          sql`${schema.nomenclatureDouaniere.codeSH} LIKE ${normalizedQuery + '%'}`,
+          sql`${schema.nomenclatureDouaniere.descriptionFr} LIKE ${'%' + normalizedQuery + '%'}`,
+          sql`${schema.nomenclatureDouaniere.keywords} LIKE ${'%' + normalizedQuery + '%'}`
+        )
+      )
+    )
+    .orderBy(
+      // Priorité aux correspondances exactes de code
+      sql`CASE WHEN ${schema.nomenclatureDouaniere.codeSH} = ${normalizedQuery} THEN 0 
+          WHEN ${schema.nomenclatureDouaniere.codeSH} LIKE ${normalizedQuery + '%'} THEN 1 
+          ELSE 2 END`,
+      asc(schema.nomenclatureDouaniere.codeSH)
+    )
+    .limit(limit);
+
+  return results;
+}
+
+export async function getNomenclatureByCode(codeSH: string) {
+  const results = await db.select()
+    .from(schema.nomenclatureDouaniere)
+    .where(eq(schema.nomenclatureDouaniere.codeSH, codeSH))
+    .limit(1);
+  return results[0];
+}
+
+export async function getNomenclatureHierarchy(codeSH: string) {
+  // Récupérer le chapitre, la position et la sous-position
+  const chapitre = codeSH.substring(0, 2);
+  const position = codeSH.length >= 4 ? codeSH.substring(0, 4) : null;
+  const sousPosition = codeSH.length >= 6 ? codeSH.substring(0, 6) : null;
+
+  const hierarchy = await db.select()
+    .from(schema.nomenclatureDouaniere)
+    .where(
+      or(
+        eq(schema.nomenclatureDouaniere.codeSH, chapitre),
+        position ? eq(schema.nomenclatureDouaniere.codeSH, position) : sql`1=0`,
+        sousPosition ? eq(schema.nomenclatureDouaniere.codeSH, sousPosition) : sql`1=0`,
+        eq(schema.nomenclatureDouaniere.codeSH, codeSH)
+      )
+    )
+    .orderBy(asc(sql`LENGTH(${schema.nomenclatureDouaniere.codeSH})`));
+
+  return hierarchy;
+}
+
+export async function createNomenclatureEntry(data: schema.InsertNomenclatureDouaniere) {
+  const result = await db.insert(schema.nomenclatureDouaniere).values(data);
+  return result[0].insertId;
+}
+
+export async function bulkInsertNomenclature(entries: schema.InsertNomenclatureDouaniere[]) {
+  if (entries.length === 0) return 0;
+  
+  // Insérer par lots de 100
+  const batchSize = 100;
+  let inserted = 0;
+  
+  for (let i = 0; i < entries.length; i += batchSize) {
+    const batch = entries.slice(i, i + batchSize);
+    await db.insert(schema.nomenclatureDouaniere).values(batch);
+    inserted += batch.length;
+  }
+  
+  return inserted;
+}
+
+export async function getNomenclatureStats() {
+  const [stats] = await db.select({
+    total: count(),
+    chapitres: sql<number>`COUNT(DISTINCT ${schema.nomenclatureDouaniere.chapitre})`,
+    positions: sql<number>`COUNT(DISTINCT ${schema.nomenclatureDouaniere.position})`,
+    sousPositions: sql<number>`COUNT(DISTINCT ${schema.nomenclatureDouaniere.sousPosition})`,
+    avecControles: sql<number>`SUM(CASE WHEN ${schema.nomenclatureDouaniere.controlesSanitaires} = 1 
+      OR ${schema.nomenclatureDouaniere.controlesPhytosanitaires} = 1 
+      OR ${schema.nomenclatureDouaniere.controlesQualite} = 1 
+      OR ${schema.nomenclatureDouaniere.controlesVeterinaires} = 1 THEN 1 ELSE 0 END)`,
+  }).from(schema.nomenclatureDouaniere)
+    .where(eq(schema.nomenclatureDouaniere.actif, true));
+
+  return {
+    total: stats.total,
+    chapitres: Number(stats.chapitres),
+    positions: Number(stats.positions),
+    sousPositions: Number(stats.sousPositions),
+    avecControles: Number(stats.avecControles),
+  };
+}

@@ -1328,6 +1328,216 @@ export const appRouter = router({
         };
       }),
   }),
+  // Router pour l'apprentissage des saisies utilisateur
+  userInputHistory: router({
+    // Enregistrer une saisie utilisateur
+    record: protectedProcedure
+      .input(z.object({
+        fieldType: z.enum(["code_sh", "pays_origine", "pays_provenance", "pays_fournisseur", "bureau_douane", "incoterm"]),
+        fieldValue: z.string(),
+        context: z.object({
+          codeSH: z.string().optional(),
+          pays: z.string().optional(),
+        }).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const userType = ctx.user.role === "importateur" ? "importateur" : "agent";
+        await db.recordUserInput(
+          ctx.user.id,
+          userType as "agent" | "importateur",
+          input.fieldType,
+          input.fieldValue,
+          input.context
+        );
+        return { success: true };
+      }),
+
+    // Récupérer les saisies fréquentes de l'utilisateur
+    getFrequent: protectedProcedure
+      .input(z.object({
+        fieldType: z.enum(["code_sh", "pays_origine", "pays_provenance", "pays_fournisseur", "bureau_douane", "incoterm"]),
+        limit: z.number().optional(),
+        context: z.object({
+          codeSH: z.string().optional(),
+          pays: z.string().optional(),
+        }).optional(),
+      }))
+      .query(async ({ input, ctx }) => {
+        const userType = ctx.user.role === "importateur" ? "importateur" : "agent";
+        return await db.getUserFrequentInputs(
+          ctx.user.id,
+          userType as "agent" | "importateur",
+          input.fieldType,
+          input.limit || 10,
+          input.context
+        );
+      }),
+
+    // Récupérer les saisies fréquentes globales
+    getGlobalFrequent: publicProcedure
+      .input(z.object({
+        fieldType: z.enum(["code_sh", "pays_origine", "pays_provenance", "pays_fournisseur", "bureau_douane", "incoterm"]),
+        limit: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.getGlobalFrequentInputs(input.fieldType, input.limit || 20);
+      }),
+  }),
+
+  // Router pour la validation croisée code SH / pays
+  crossValidation: router({
+    // Vérifier la validation croisée
+    check: publicProcedure
+      .input(z.object({
+        codeSH: z.string(),
+        paysCode: z.string(),
+      }))
+      .query(async ({ input }) => {
+        return await db.checkCrossValidation(input.codeSH, input.paysCode);
+      }),
+
+    // Lister les règles de validation
+    listRules: protectedProcedure
+      .input(z.object({
+        ruleType: z.enum(["interdit", "restriction", "surveillance", "alerte"]).optional(),
+        actif: z.boolean().optional(),
+      }).optional())
+      .query(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        return await db.getCrossValidationRules(input);
+      }),
+
+    // Créer une règle de validation
+    createRule: protectedProcedure
+      .input(z.object({
+        ruleType: z.enum(["interdit", "restriction", "surveillance", "alerte"]),
+        codeSHPattern: z.string().optional(),
+        paysCode: z.string().optional(),
+        paysGroupe: z.string().optional(),
+        description: z.string(),
+        motifReglementaire: z.string().optional(),
+        dateDebut: z.string().optional(),
+        dateFin: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        const id = await db.createCrossValidationRule({
+          ...input,
+          dateDebut: input.dateDebut as any,
+          dateFin: input.dateFin as any,
+          createdBy: ctx.user.id,
+        } as any);
+        return { id, success: true };
+      }),
+
+    // Mettre à jour une règle
+    updateRule: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        data: z.object({
+          ruleType: z.enum(["interdit", "restriction", "surveillance", "alerte"]).optional(),
+          codeSHPattern: z.string().optional(),
+          paysCode: z.string().optional(),
+          paysGroupe: z.string().optional(),
+          description: z.string().optional(),
+          motifReglementaire: z.string().optional(),
+          dateDebut: z.string().optional(),
+          dateFin: z.string().optional(),
+          actif: z.boolean().optional(),
+        }),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        const updateData: any = { ...input.data };
+        if (input.data.dateDebut) updateData.dateDebut = input.data.dateDebut;
+        if (input.data.dateFin) updateData.dateFin = input.data.dateFin;
+        await db.updateCrossValidationRule(input.id, updateData);
+        return { success: true };
+      }),
+
+    // Supprimer (désactiver) une règle
+    deleteRule: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        await db.deleteCrossValidationRule(input.id);
+        return { success: true };
+      }),
+  }),
+
+  // Router pour la nomenclature douanière
+  nomenclature: router({
+    // Rechercher dans la nomenclature
+    search: publicProcedure
+      .input(z.object({
+        query: z.string(),
+        limit: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.searchNomenclature(input.query, input.limit || 20);
+      }),
+
+    // Récupérer un code spécifique
+    getByCode: publicProcedure
+      .input(z.object({ codeSH: z.string() }))
+      .query(async ({ input }) => {
+        return await db.getNomenclatureByCode(input.codeSH);
+      }),
+
+    // Récupérer la hiérarchie d'un code
+    getHierarchy: publicProcedure
+      .input(z.object({ codeSH: z.string() }))
+      .query(async ({ input }) => {
+        return await db.getNomenclatureHierarchy(input.codeSH);
+      }),
+
+    // Statistiques de la nomenclature
+    stats: publicProcedure.query(async () => {
+      return await db.getNomenclatureStats();
+    }),
+
+    // Importer des entrées (admin uniquement)
+    bulkImport: protectedProcedure
+      .input(z.object({
+        entries: z.array(z.object({
+          codeSH: z.string(),
+          chapitre: z.string(),
+          position: z.string().optional(),
+          sousPosition: z.string().optional(),
+          ligneNationale: z.string().optional(),
+          descriptionFr: z.string(),
+          descriptionAr: z.string().optional(),
+          descriptionEn: z.string().optional(),
+          droitImport: z.string().optional(),
+          tva: z.string().optional(),
+          taxeParafiscale: z.string().optional(),
+          controlesSanitaires: z.boolean().optional(),
+          controlesPhytosanitaires: z.boolean().optional(),
+          controlesQualite: z.boolean().optional(),
+          controlesVeterinaires: z.boolean().optional(),
+          licenceRequise: z.boolean().optional(),
+          organismeControleId: z.number().optional(),
+          keywords: z.string().optional(),
+          sourceReference: z.string().optional(),
+        })),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (ctx.user.role !== "admin") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+        }
+        const count = await db.bulkInsertNomenclature(input.entries as any);
+        return { success: true, count };
+      }),
+  }),
+
   // Router pour l'upload de fichiers
   upload: router({
     // Upload d'un fichier (base64)

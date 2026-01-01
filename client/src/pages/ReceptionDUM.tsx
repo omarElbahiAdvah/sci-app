@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import {
   validateICE,
@@ -841,6 +841,64 @@ export default function ReceptionDUM() {
     },
   });
 
+  // Mutation pour enregistrer les saisies utilisateur (apprentissage)
+  const recordUserInputMutation = trpc.userInputHistory.record.useMutation({
+    onError: (error) => {
+      console.error("Erreur lors de l'enregistrement de la saisie:", error);
+    },
+  });
+
+  // Query pour la validation croisée code SH / pays
+  const [crossValidationResult, setCrossValidationResult] = useState<{
+    hasIssues: boolean;
+    isBlocked: boolean;
+    hasRestrictions: boolean;
+    requiresSurveillance: boolean;
+    hasAlerts: boolean;
+    rules: { id: number; type: string; description: string; motifReglementaire?: string | null }[];
+  } | null>(null);
+
+  // Vérifier la validation croisée quand le code SH ou le pays change
+  const checkCrossValidation = async (codeSH: string, paysCode: string) => {
+    if (!codeSH || !paysCode || codeSH.length < 2 || paysCode.length < 2) {
+      setCrossValidationResult(null);
+      return;
+    }
+    
+    try {
+      const result = await utils.client.crossValidation.check.query({ codeSH, paysCode });
+      setCrossValidationResult(result);
+      
+      if (result.isBlocked) {
+        toast.error("Combinaison interdite", {
+          description: "Cette combinaison code SH / pays d'origine est interdite.",
+          duration: 10000,
+        });
+      } else if (result.hasRestrictions) {
+        toast.warning("Restrictions appliquées", {
+          description: "Des restrictions s'appliquent à cette combinaison.",
+          duration: 8000,
+        });
+      } else if (result.requiresSurveillance) {
+        toast.info("Surveillance renforcée", {
+          description: "Cette combinaison fait l'objet d'une surveillance renforcée.",
+          duration: 6000,
+        });
+      }
+    } catch (error) {
+      console.error("Erreur lors de la vérification croisée:", error);
+    }
+  };
+
+  // Effet pour vérifier la validation croisée
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      checkCrossValidation(formData.codeSh, formData.paysOrigine);
+    }, 500); // Débounce de 500ms
+    
+    return () => clearTimeout(timer);
+  }, [formData.codeSh, formData.paysOrigine]);
+
   // Validation et prévisualisation
   const handlePreview = () => {
     const result = validateForm(formData);
@@ -875,6 +933,34 @@ export default function ReceptionDUM() {
 
   // Soumission du formulaire
   const handleSubmit = () => {
+    // Enregistrer les saisies pour l'apprentissage
+    if (formData.codeSh) {
+      recordUserInputMutation.mutate({
+        fieldType: "code_sh",
+        fieldValue: formData.codeSh,
+        context: { pays: formData.paysOrigine },
+      });
+    }
+    if (formData.paysOrigine) {
+      recordUserInputMutation.mutate({
+        fieldType: "pays_origine",
+        fieldValue: formData.paysOrigine,
+        context: { codeSH: formData.codeSh },
+      });
+    }
+    if (formData.incoterm) {
+      recordUserInputMutation.mutate({
+        fieldType: "incoterm",
+        fieldValue: formData.incoterm,
+      });
+    }
+    if (formData.bureauDouane) {
+      recordUserInputMutation.mutate({
+        fieldType: "bureau_douane",
+        fieldValue: formData.bureauDouane,
+      });
+    }
+    
     createDumMutation.mutate({
       numeroDUM: formData.numeroDum,
       importateurNom: formData.importateur,
@@ -1680,6 +1766,36 @@ export default function ReceptionDUM() {
                       )}
                     </div>
                   </div>
+                  
+                  {/* Alerte de validation croisée code SH / pays */}
+                  {crossValidationResult && crossValidationResult.hasIssues && (
+                    <Alert variant={crossValidationResult.isBlocked ? "destructive" : "default"} className={crossValidationResult.hasRestrictions ? "border-orange-500 bg-orange-50" : crossValidationResult.requiresSurveillance ? "border-blue-500 bg-blue-50" : ""}>
+                      {crossValidationResult.isBlocked ? (
+                        <AlertCircle className="h-4 w-4" />
+                      ) : crossValidationResult.hasRestrictions ? (
+                        <AlertTriangle className="h-4 w-4 text-orange-600" />
+                      ) : (
+                        <Info className="h-4 w-4 text-blue-600" />
+                      )}
+                      <AlertTitle className={crossValidationResult.isBlocked ? "" : crossValidationResult.hasRestrictions ? "text-orange-700" : "text-blue-700"}>
+                        {crossValidationResult.isBlocked ? "Combinaison interdite" : 
+                         crossValidationResult.hasRestrictions ? "Restrictions appliquées" : 
+                         crossValidationResult.requiresSurveillance ? "Surveillance renforcée" : "Alerte"}
+                      </AlertTitle>
+                      <AlertDescription className={crossValidationResult.isBlocked ? "" : crossValidationResult.hasRestrictions ? "text-orange-600" : "text-blue-600"}>
+                        <ul className="list-disc list-inside space-y-1 mt-2">
+                          {crossValidationResult.rules.map((rule, idx) => (
+                            <li key={idx}>
+                              <span className="font-medium">{rule.description}</span>
+                              {rule.motifReglementaire && (
+                                <span className="text-xs block ml-5 opacity-75">Réf: {rule.motifReglementaire}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="space-y-2">

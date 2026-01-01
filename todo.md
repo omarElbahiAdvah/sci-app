@@ -336,3 +336,14 @@
 - [x] Intégrer l'auto-complétion pour le champ Code SH
 - [x] Intégrer l'auto-complétion pour le champ Pays d'origine
 - [x] Ajouter la priorisation basée sur l'historique des saisies fréquentes (pays fréquents pour le commerce marocain)
+
+## Phase 23: Améliorations Auto-complétion avancées
+- [x] Créer une table pour stocker l'historique des saisies par utilisateur
+- [x] Implémenter l'apprentissage des codes SH fréquents par utilisateur
+- [x] Implémenter l'apprentissage des pays fréquents par utilisateur
+- [x] Prioriser les suggestions basées sur l'historique utilisateur
+- [x] Créer les règles de validation croisée code SH / pays d'origine
+- [x] Implémenter les alertes pour les combinaisons interdites ou suspectes
+- [x] Intégrer la nomenclature douanière marocaine complète (96 entrées: chapitres et positions)
+- [x] Ajouter les contrôles requis par catégorie de produit (sanitaires, phytosanitaires, vétérinaires, qualité)
+- [x] Créer une interface d'administration pour gérer la nomenclature (via API tRPC)

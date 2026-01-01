@@ -661,3 +661,200 @@ export async function getDUMsByImportateurICE(ice: string) {
 export async function getImportateurs() {
   return db.select().from(schema.importateurs).orderBy(schema.importateurs.raisonSociale);
 }
+
+// ============================================================================
+// HELPERS HISTORIQUE DES VALIDATIONS
+// ============================================================================
+
+export interface ValidationErrorData {
+  code: string;
+  field: string;
+  message: string;
+  suggestion?: string;
+}
+
+export interface ValidationHistoryData {
+  source: "manuel" | "portnet" | "csv_import";
+  donneesSubmises: Record<string, any>;
+  erreurs: ValidationErrorData[];
+  userId?: number;
+  userType?: "agent" | "importateur" | "anonyme";
+  ipAddress?: string;
+  userAgent?: string;
+}
+
+export async function createValidationHistory(data: ValidationHistoryData) {
+  // Analyser les catégories d'erreurs
+  const erreursICE = data.erreurs.some(e => e.code?.startsWith("ICE_") || e.field === "ice");
+  const erreursCodeSH = data.erreurs.some(e => e.code?.startsWith("SH_") || e.field === "codeSh");
+  const erreursPays = data.erreurs.some(e => e.code?.startsWith("PAYS_") || e.field?.includes("pays"));
+  const erreursValeur = data.erreurs.some(e => e.code?.startsWith("VALEUR_") || e.field?.includes("valeur"));
+  const erreursPoids = data.erreurs.some(e => e.code?.startsWith("POIDS_") || e.field === "poids");
+  const erreursDate = data.erreurs.some(e => e.code?.startsWith("DATE_") || e.field?.includes("date"));
+  const erreursIncoterm = data.erreurs.some(e => e.code?.startsWith("INCOTERM_") || e.field === "incoterm");
+  const erreursAutre = data.erreurs.some(e => 
+    !erreursICE && !erreursCodeSH && !erreursPays && !erreursValeur && 
+    !erreursPoids && !erreursDate && !erreursIncoterm
+  );
+
+  const result = await db.insert(schema.validationHistory).values({
+    source: data.source,
+    donneesSubmises: data.donneesSubmises,
+    erreurs: data.erreurs,
+    nombreErreurs: data.erreurs.length,
+    erreursICE,
+    erreursCodeSH,
+    erreursPays,
+    erreursValeur,
+    erreursPoids,
+    erreursDate,
+    erreursIncoterm,
+    erreursAutre,
+    userId: data.userId,
+    userType: data.userType || "anonyme",
+    ipAddress: data.ipAddress,
+    userAgent: data.userAgent,
+  });
+  return result[0].insertId;
+}
+
+export async function getValidationHistory(filters?: {
+  source?: string;
+  userId?: number;
+  dateDebut?: Date;
+  dateFin?: Date;
+  limit?: number;
+  offset?: number;
+}) {
+  const conditions = [];
+  if (filters?.source) conditions.push(eq(schema.validationHistory.source, filters.source as any));
+  if (filters?.userId) conditions.push(eq(schema.validationHistory.userId, filters.userId));
+  if (filters?.dateDebut) conditions.push(sql`${schema.validationHistory.createdAt} >= ${filters.dateDebut}`);
+  if (filters?.dateFin) conditions.push(sql`${schema.validationHistory.createdAt} <= ${filters.dateFin}`);
+
+  let query = db.select().from(schema.validationHistory);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+
+  query = query.orderBy(desc(schema.validationHistory.createdAt)) as any;
+
+  if (filters?.limit) {
+    query = query.limit(filters.limit) as any;
+  }
+  if (filters?.offset) {
+    query = query.offset(filters.offset) as any;
+  }
+
+  return query;
+}
+
+export async function getValidationHistoryStats(dateDebut?: Date, dateFin?: Date) {
+  const conditions = [];
+  if (dateDebut) conditions.push(sql`${schema.validationHistory.createdAt} >= ${dateDebut}`);
+  if (dateFin) conditions.push(sql`${schema.validationHistory.createdAt} <= ${dateFin}`);
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  // Statistiques générales
+  const [totalResult] = await db.select({
+    total: count(),
+    totalErreurs: sql<number>`SUM(${schema.validationHistory.nombreErreurs})`,
+  }).from(schema.validationHistory).where(whereClause);
+
+  // Statistiques par source
+  const parSource = await db.select({
+    source: schema.validationHistory.source,
+    count: count(),
+  }).from(schema.validationHistory)
+    .where(whereClause)
+    .groupBy(schema.validationHistory.source);
+
+  // Statistiques par catégorie d'erreur
+  const [categoriesResult] = await db.select({
+    erreursICE: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursICE} = 1 THEN 1 ELSE 0 END)`,
+    erreursCodeSH: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursCodeSH} = 1 THEN 1 ELSE 0 END)`,
+    erreursPays: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursPays} = 1 THEN 1 ELSE 0 END)`,
+    erreursValeur: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursValeur} = 1 THEN 1 ELSE 0 END)`,
+    erreursPoids: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursPoids} = 1 THEN 1 ELSE 0 END)`,
+    erreursDate: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursDate} = 1 THEN 1 ELSE 0 END)`,
+    erreursIncoterm: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursIncoterm} = 1 THEN 1 ELSE 0 END)`,
+    erreursAutre: sql<number>`SUM(CASE WHEN ${schema.validationHistory.erreursAutre} = 1 THEN 1 ELSE 0 END)`,
+  }).from(schema.validationHistory).where(whereClause);
+
+  // Évolution par jour (7 derniers jours) - utiliser une requête SQL brute
+  let evolutionParJour: { date: string; count: number }[] = [];
+  try {
+    const [rows] = await connection.execute(
+      `SELECT DATE(createdAt) as date, COUNT(*) as count 
+       FROM validation_history 
+       GROUP BY DATE(createdAt) 
+       ORDER BY DATE(createdAt) DESC 
+       LIMIT 7`
+    );
+    evolutionParJour = (rows as any[]).map(row => ({
+      date: row.date ? row.date.toISOString().split('T')[0] : '',
+      count: Number(row.count)
+    })).reverse();
+  } catch (e) {
+    // En cas d'erreur, retourner un tableau vide
+    evolutionParJour = [];
+  }
+
+  return {
+    total: totalResult?.total || 0,
+    totalErreurs: Number(totalResult?.totalErreurs) || 0,
+    moyenneErreursParTentative: totalResult?.total ? Math.round((totalResult?.totalErreurs || 0) / totalResult.total * 100) / 100 : 0,
+    parSource: parSource.reduce((acc, item) => {
+      acc[item.source] = item.count;
+      return acc;
+    }, {} as Record<string, number>),
+    parCategorie: {
+      ICE: categoriesResult?.erreursICE || 0,
+      CodeSH: categoriesResult?.erreursCodeSH || 0,
+      Pays: categoriesResult?.erreursPays || 0,
+      Valeur: categoriesResult?.erreursValeur || 0,
+      Poids: categoriesResult?.erreursPoids || 0,
+      Date: categoriesResult?.erreursDate || 0,
+      Incoterm: categoriesResult?.erreursIncoterm || 0,
+      Autre: categoriesResult?.erreursAutre || 0,
+    },
+    evolutionParJour,
+  };
+}
+
+export async function getErreursFrequentes(limit: number = 10) {
+  // Récupérer les dernières validations pour analyser les erreurs fréquentes
+  const recentValidations = await db.select({
+    erreurs: schema.validationHistory.erreurs,
+  }).from(schema.validationHistory)
+    .orderBy(desc(schema.validationHistory.createdAt))
+    .limit(100);
+
+  // Compter les erreurs par code
+  const erreurCounts: Record<string, { count: number; message: string; suggestion?: string }> = {};
+  
+  for (const validation of recentValidations) {
+    const erreurs = validation.erreurs as ValidationErrorData[];
+    if (Array.isArray(erreurs)) {
+      for (const erreur of erreurs) {
+        const key = erreur.code || erreur.field || "unknown";
+        if (!erreurCounts[key]) {
+          erreurCounts[key] = { count: 0, message: erreur.message, suggestion: erreur.suggestion };
+        }
+        erreurCounts[key].count++;
+      }
+    }
+  }
+
+  // Trier par fréquence et retourner les plus fréquentes
+  return Object.entries(erreurCounts)
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, limit)
+    .map(([code, data]) => ({
+      code,
+      count: data.count,
+      message: data.message,
+      suggestion: data.suggestion,
+    }));
+}

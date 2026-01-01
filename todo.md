@@ -323,3 +323,8 @@
 - [x] Messages d'erreur clairs et contextuels en français
 - [x] Intégration dans le formulaire Réception DUM
 - [x] Affichage visuel des erreurs (icônes, couleurs)
+
+## Phase 21: Améliorations Réception DUM
+- [x] Modèle CSV téléchargeable pour import en masse
+- [x] Validation en temps réel (onBlur) pendant la saisie
+- [x] Historique des validations échouées avec analyse des erreurs fréquentes

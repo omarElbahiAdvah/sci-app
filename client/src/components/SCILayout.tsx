@@ -27,6 +27,7 @@ import {
   Search,
   History,
   MessageSquare,
+  FileWarning,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -125,6 +126,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       title: "PortNet",
       href: "/portnet",
       icon: Network,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Analyse Validations",
+      href: "/validation-history",
+      icon: FileWarning,
       roles: ["admin", "agent_cellule"],
     },
   ];

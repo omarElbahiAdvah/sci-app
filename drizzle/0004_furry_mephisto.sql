@@ -1,0 +1,21 @@
+CREATE TABLE `validation_history` (
+	`id` int AUTO_INCREMENT NOT NULL,
+	`source` enum('manuel','portnet','csv_import') NOT NULL,
+	`donneesSubmises` json NOT NULL,
+	`erreurs` json NOT NULL,
+	`nombreErreurs` int NOT NULL,
+	`erreursICE` boolean DEFAULT false,
+	`erreursCodeSH` boolean DEFAULT false,
+	`erreursPays` boolean DEFAULT false,
+	`erreursValeur` boolean DEFAULT false,
+	`erreursPoids` boolean DEFAULT false,
+	`erreursDate` boolean DEFAULT false,
+	`erreursIncoterm` boolean DEFAULT false,
+	`erreursAutre` boolean DEFAULT false,
+	`userId` int,
+	`userType` enum('agent','importateur','anonyme') DEFAULT 'anonyme',
+	`ipAddress` varchar(50),
+	`userAgent` text,
+	`createdAt` timestamp NOT NULL DEFAULT (now()),
+	CONSTRAINT `validation_history_id` PRIMARY KEY(`id`)
+);

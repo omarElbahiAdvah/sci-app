@@ -589,6 +589,8 @@ export default function ReceptionDUM() {
   const [formData, setFormData] = useState<DUMFormData>(initialFormData);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [validationWarnings, setValidationWarnings] = useState<ValidationWarningLocal[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, ValidationError | null>>({});
+  const [touchedFields, setTouchedFields] = useState<Set<string>>(new Set());
   const [showPreview, setShowPreview] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [createdDum, setCreatedDum] = useState<any>(null);
@@ -632,6 +634,192 @@ export default function ReceptionDUM() {
     setFormData(prev => ({ ...prev, [field]: value }));
     // Effacer l'erreur de validation pour ce champ
     setValidationErrors(prev => prev.filter(e => e.field !== field));
+    // Si le champ a déjà été touché, revalider en temps réel
+    if (touchedFields.has(field)) {
+      validateFieldRealtime(field, value);
+    }
+  };
+
+  // Validation en temps réel d'un champ spécifique
+  const validateFieldRealtime = (field: string, value: string) => {
+    let error: ValidationError | null = null;
+    
+    switch (field) {
+      case "ice":
+        if (value && value.length > 0) {
+          const iceResult = validateICE(value);
+          if (iceResult.errors.length > 0) {
+            error = {
+              field: "ice",
+              message: iceResult.errors[0].message,
+              suggestion: iceResult.errors[0].suggestion,
+              code: iceResult.errors[0].code
+            };
+          }
+        } else {
+          error = {
+            field: "ice",
+            message: "L'ICE est obligatoire pour toute déclaration d'importation",
+            suggestion: "Veuillez saisir l'Identifiant Commun de l'Entreprise (15 chiffres)",
+            code: "ICE_REQUIRED"
+          };
+        }
+        break;
+        
+      case "codeSh":
+        if (value && value.length > 0) {
+          const shResult = validateCodeSH(value);
+          if (shResult.errors.length > 0) {
+            error = {
+              field: "codeSh",
+              message: shResult.errors[0].message,
+              suggestion: shResult.errors[0].suggestion,
+              code: shResult.errors[0].code
+            };
+          }
+        } else {
+          error = {
+            field: "codeSh",
+            message: "Le code SH est obligatoire pour identifier la marchandise",
+            suggestion: "Consultez la nomenclature douanière pour trouver le code approprié",
+            code: "SH_REQUIRED"
+          };
+        }
+        break;
+        
+      case "paysOrigine":
+      case "paysFournisseur":
+      case "paysProvenance":
+        if (value && value.length > 0) {
+          const paysResult = validateCodePays(value);
+          if (paysResult.errors.length > 0) {
+            error = {
+              field,
+              message: paysResult.errors[0].message,
+              suggestion: paysResult.errors[0].suggestion,
+              code: paysResult.errors[0].code
+            };
+          }
+        }
+        break;
+        
+      case "incoterm":
+        if (value && value.length > 0) {
+          const incotermResult = validateIncoterm(value);
+          if (incotermResult.errors.length > 0) {
+            error = {
+              field: "incoterm",
+              message: incotermResult.errors[0].message,
+              suggestion: incotermResult.errors[0].suggestion,
+              code: incotermResult.errors[0].code
+            };
+          }
+        }
+        break;
+        
+      case "numeroDum":
+        if (!value) {
+          error = {
+            field: "numeroDum",
+            message: "Le numéro DUM est obligatoire",
+            suggestion: "Format attendu: DUM-AAAA-NNNNNN (ex: DUM-2026-000001)",
+            code: "NUMERO_DUM_REQUIRED"
+          };
+        } else if (!/^DUM-\d{4}-\d{6}$/.test(value)) {
+          // Juste un warning, pas une erreur bloquante
+          error = null;
+        }
+        break;
+        
+      case "importateur":
+        if (!value) {
+          error = {
+            field: "importateur",
+            message: "Le nom de l'importateur est obligatoire",
+            suggestion: "Saisissez la raison sociale complète de l'importateur",
+            code: "IMPORTATEUR_REQUIRED"
+          };
+        }
+        break;
+        
+      case "marchandise":
+        if (!value) {
+          error = {
+            field: "marchandise",
+            message: "La description de la marchandise est obligatoire",
+            suggestion: "Décrivez précisément la nature et les caractéristiques de la marchandise",
+            code: "MARCHANDISE_REQUIRED"
+          };
+        }
+        break;
+        
+      case "bureauDouane":
+        if (!value) {
+          error = {
+            field: "bureauDouane",
+            message: "Le bureau de douane est obligatoire",
+            suggestion: "Sélectionnez le bureau de douane de déclaration",
+            code: "BUREAU_REQUIRED"
+          };
+        }
+        break;
+        
+      case "lieuStockage":
+        if (!value) {
+          error = {
+            field: "lieuStockage",
+            message: "Le lieu de stockage est obligatoire",
+            suggestion: "Indiquez l'entrepôt ou le lieu où la marchandise sera stockée",
+            code: "LIEU_STOCKAGE_REQUIRED"
+          };
+        }
+        break;
+        
+      case "poids":
+        if (value && parseFloat(value) <= 0) {
+          error = {
+            field: "poids",
+            message: "Le poids doit être supérieur à 0",
+            suggestion: "Saisissez le poids brut en kilogrammes",
+            code: "POIDS_INVALID"
+          };
+        }
+        break;
+        
+      case "valeurDouaniere":
+      case "valeurFob":
+        if (value && parseFloat(value) <= 0) {
+          error = {
+            field,
+            message: "La valeur doit être supérieure à 0",
+            suggestion: "Saisissez une valeur positive",
+            code: "VALEUR_INVALID"
+          };
+        }
+        break;
+        
+      case "iceTransitaire":
+        if (value && value.length > 0) {
+          const iceTransResult = validateICE(value);
+          if (iceTransResult.errors.length > 0) {
+            error = {
+              field: "iceTransitaire",
+              message: `ICE Transitaire: ${iceTransResult.errors[0].message}`,
+              suggestion: iceTransResult.errors[0].suggestion,
+              code: iceTransResult.errors[0].code
+            };
+          }
+        }
+        break;
+    }
+    
+    setFieldErrors(prev => ({ ...prev, [field]: error }));
+  };
+
+  // Gestionnaire onBlur pour marquer un champ comme touché et valider
+  const handleBlur = (field: keyof DUMFormData) => {
+    setTouchedFields(prev => new Set(prev).add(field));
+    validateFieldRealtime(field, formData[field] as string);
   };
 
   // Calcul automatique de la valeur douanière
@@ -644,6 +832,13 @@ export default function ReceptionDUM() {
     const total = (fob + fret + assurance) * tauxChange;
     handleChange("valeurDouaniere", total.toFixed(2));
   };
+
+  // Mutation pour enregistrer l'historique des validations échouées
+  const saveValidationHistoryMutation = trpc.validationHistory.create.useMutation({
+    onError: (error) => {
+      console.error("Erreur lors de l'enregistrement de l'historique:", error);
+    },
+  });
 
   // Validation et prévisualisation
   const handlePreview = () => {
@@ -659,6 +854,18 @@ export default function ReceptionDUM() {
         });
       }
     } else {
+      // Enregistrer les erreurs dans l'historique
+      saveValidationHistoryMutation.mutate({
+        source: "manuel",
+        donneesSubmises: formData as Record<string, any>,
+        erreurs: result.errors.map(e => ({
+          code: e.code || "UNKNOWN",
+          field: e.field,
+          message: e.message,
+          suggestion: e.suggestion,
+        })),
+      });
+      
       toast.error("Formulaire incomplet", {
         description: `${result.errors.length} erreur(s) de validation détectée(s)`,
       });
@@ -838,22 +1045,131 @@ export default function ReceptionDUM() {
     });
   };
 
-  // Télécharger le modèle CSV
+  // Télécharger le modèle CSV complet avec instructions
   const downloadTemplate = () => {
-    const headers = "numero_dum;importateur;ice;marchandise;code_sh;pays_origine;poids;valeur_douaniere;bureau_douane;lieu_stockage";
-    const example = "DUM-2024-000001;EXEMPLE SARL;001234567890123;Produits alimentaires;0201.10.00;France;1000;50000;Casablanca Port;Zone industrielle";
-    const content = headers + "\n" + example;
+    // En-têtes du fichier CSV
+    const headers = [
+      "numero_dum",
+      "importateur",
+      "ice",
+      "marchandise",
+      "code_sh",
+      "pays_origine",
+      "poids",
+      "valeur_douaniere",
+      "bureau_douane",
+      "lieu_stockage",
+      "devise",
+      "incoterm",
+      "mode_transport",
+      "regime_douanier"
+    ].join(";");
     
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+    // Exemples de données (3 lignes d'exemple)
+    const examples = [
+      "DUM-2026-000001;MAROC IMPORT SARL;001234567890123;Machines industrielles;8471.30.00;CN;2500;125000;Casablanca Port;Zone Industrielle Ain Sebaa;USD;FOB;maritime;mise_consommation",
+      "DUM-2026-000002;ATLAS DISTRIBUTION;001234567890124;Pièces automobiles;8708.99.00;DE;1200;85000;Tanger Med;Zone Franche Tanger;EUR;CIF;maritime;mise_consommation",
+      "DUM-2026-000003;FOOD IMPORT MAROC;001234567890125;Produits alimentaires;0201.10.00;FR;5000;250000;Casablanca Port;Entrepôt frigorifique;EUR;CFR;maritime;mise_consommation"
+    ].join("\n");
+    
+    // Instructions d'utilisation (en commentaires)
+    const instructions = `# MODELE D'IMPORT DUM - SYSTEME SCI MAROC
+# ==========================================
+# 
+# INSTRUCTIONS D'UTILISATION:
+# ---------------------------
+# 1. Ce fichier utilise le point-virgule (;) comme séparateur
+# 2. Supprimez ces lignes de commentaires avant l'import
+# 3. Conservez la ligne d'en-tête (première ligne après les commentaires)
+# 4. Ajoutez vos données à partir de la ligne suivante
+#
+# DESCRIPTION DES COLONNES:
+# -------------------------
+# numero_dum        : Format DUM-AAAA-NNNNNN (ex: DUM-2026-000001)
+# importateur       : Raison sociale de l'importateur
+# ice               : Identifiant Commun de l'Entreprise (15 chiffres obligatoires)
+# marchandise       : Description détaillée de la marchandise
+# code_sh           : Code du Système Harmonisé (6-10 chiffres, ex: 8471.30.00)
+# pays_origine      : Code ISO du pays (2 lettres: CN, FR, DE, US, etc.)
+# poids             : Poids brut en kilogrammes (nombre entier)
+# valeur_douaniere  : Valeur en unités de la devise spécifiée (nombre)
+# bureau_douane     : Bureau de déclaration (Casablanca Port, Tanger Med, etc.)
+# lieu_stockage     : Lieu de stockage de la marchandise
+# devise            : Code devise (USD, EUR, MAD, GBP, CNY, JPY)
+# incoterm          : Terme commercial (EXW, FOB, CIF, CFR, DAP, DDP, etc.)
+# mode_transport    : maritime, aerien, routier, ferroviaire
+# regime_douanier   : mise_consommation, admission_temporaire, transit, entrepot
+#
+# CODES PAYS FREQUENTS:
+# ---------------------
+# CN=Chine, FR=France, DE=Allemagne, US=États-Unis, ES=Espagne
+# IT=Italie, GB=Royaume-Uni, TR=Turquie, IN=Inde, JP=Japon
+#
+# BUREAUX DE DOUANE:
+# ------------------
+# Casablanca Port, Casablanca Aéroport, Tanger Med, Tanger Ville
+# Agadir, Marrakech, Fès, Oujda, Nador, Laâyoune, Dakhla
+#
+# VALIDATION ICE:
+# ---------------
+# L'ICE doit contenir exactement 15 chiffres
+# Exemple valide: 001234567890123
+#
+# VALIDATION CODE SH:
+# -------------------
+# Format: XXXX.XX.XX (4 à 10 chiffres)
+# Les 2 premiers chiffres (chapitre) doivent être entre 01 et 97
+#
+`;
+    
+    // Contenu final du fichier
+    const content = instructions + "\n" + headers + "\n" + examples;
+    
+    // Création et téléchargement du fichier
+    const blob = new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" }); // BOM pour Excel
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "modele_import_dum.csv";
+    link.download = "modele_import_dum_sci.csv";
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+    
+    toast.success("Modèle CSV téléchargé", {
+      description: "Consultez les instructions dans le fichier pour remplir correctement vos données",
+    });
   };
 
-  // Vérifier si un champ a une erreur
-  const hasError = (field: string) => validationErrors.some(e => e.field === field);
-  const getError = (field: string) => validationErrors.find(e => e.field === field)?.message;
+  // Vérifier si un champ a une erreur (combine erreurs de validation finale et temps réel)
+  const hasError = (field: string) => {
+    // Vérifie les erreurs de validation finale
+    if (validationErrors.some(e => e.field === field)) return true;
+    // Vérifie les erreurs en temps réel (seulement si le champ a été touché)
+    if (touchedFields.has(field) && fieldErrors[field]) return true;
+    return false;
+  };
+  
+  const getError = (field: string) => {
+    // Priorité aux erreurs de validation finale
+    const finalError = validationErrors.find(e => e.field === field);
+    if (finalError) return finalError.message;
+    // Sinon, erreur en temps réel
+    if (touchedFields.has(field) && fieldErrors[field]) {
+      return fieldErrors[field]?.message;
+    }
+    return undefined;
+  };
+  
+  const getFieldError = (field: string): ValidationError | null => {
+    // Priorité aux erreurs de validation finale
+    const finalError = validationErrors.find(e => e.field === field);
+    if (finalError) return finalError;
+    // Sinon, erreur en temps réel
+    if (touchedFields.has(field) && fieldErrors[field]) {
+      return fieldErrors[field];
+    }
+    return null;
+  };
 
   // Étapes du formulaire
   const steps = [
@@ -1008,11 +1324,20 @@ export default function ReceptionDUM() {
                         id="numeroDum"
                         value={formData.numeroDum}
                         onChange={(e) => handleChange("numeroDum", e.target.value)}
-                        placeholder="DUM-2024-XXXXXX"
-                        className={hasError("numeroDum") ? "border-red-500" : ""}
+                        onBlur={() => handleBlur("numeroDum")}
+                        placeholder="DUM-2026-XXXXXX"
+                        className={hasError("numeroDum") ? "border-red-500 focus:ring-red-500" : ""}
                       />
                       {hasError("numeroDum") && (
-                        <p className="text-xs text-red-500">{getError("numeroDum")}</p>
+                        <div className="flex items-start gap-1 mt-1">
+                          <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-xs text-red-500">{getError("numeroDum")}</p>
+                            {getFieldError("numeroDum")?.suggestion && (
+                              <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("numeroDum")?.suggestion}</p>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                     <div className="space-y-2">
@@ -1100,25 +1425,56 @@ export default function ReceptionDUM() {
                           id="importateur"
                           value={formData.importateur}
                           onChange={(e) => handleChange("importateur", e.target.value)}
+                          onBlur={() => handleBlur("importateur")}
                           placeholder="Nom de l'entreprise"
-                          className={hasError("importateur") ? "border-red-500" : ""}
+                          className={hasError("importateur") ? "border-red-500 focus:ring-red-500" : ""}
                         />
                         {hasError("importateur") && (
-                          <p className="text-xs text-red-500">{getError("importateur")}</p>
+                          <div className="flex items-start gap-1 mt-1">
+                            <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <p className="text-xs text-red-500">{getError("importateur")}</p>
+                              {getFieldError("importateur")?.suggestion && (
+                                <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("importateur")?.suggestion}</p>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="ice">ICE (15 chiffres) *</Label>
-                        <Input
-                          id="ice"
-                          value={formData.ice}
-                          onChange={(e) => handleChange("ice", e.target.value.replace(/\D/g, '').slice(0, 15))}
-                          placeholder="000000000000000"
-                          maxLength={15}
-                          className={hasError("ice") ? "border-red-500" : ""}
-                        />
+                        <div className="relative">
+                          <Input
+                            id="ice"
+                            value={formData.ice}
+                            onChange={(e) => handleChange("ice", e.target.value.replace(/\D/g, '').slice(0, 15))}
+                            onBlur={() => handleBlur("ice")}
+                            placeholder="000000000000000"
+                            maxLength={15}
+                            className={hasError("ice") ? "border-red-500 focus:ring-red-500" : touchedFields.has("ice") && !fieldErrors["ice"] && formData.ice.length === 15 ? "border-green-500" : ""}
+                          />
+                          {touchedFields.has("ice") && !fieldErrors["ice"] && formData.ice.length === 15 && (
+                            <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">{formData.ice.length}/15 chiffres</span>
+                          {formData.ice.length === 15 && !fieldErrors["ice"] && (
+                            <span className="text-xs text-green-600 flex items-center gap-1">
+                              <Check className="h-3 w-3" /> Format valide
+                            </span>
+                          )}
+                        </div>
                         {hasError("ice") && (
-                          <p className="text-xs text-red-500">{getError("ice")}</p>
+                          <div className="flex items-start gap-1 mt-1">
+                            <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <p className="text-xs text-red-500">{getError("ice")}</p>
+                              {getFieldError("ice")?.suggestion && (
+                                <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("ice")?.suggestion}</p>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                       <div className="space-y-2">
@@ -1253,40 +1609,88 @@ export default function ReceptionDUM() {
                       id="marchandise"
                       value={formData.marchandise}
                       onChange={(e) => handleChange("marchandise", e.target.value)}
+                      onBlur={() => handleBlur("marchandise")}
                       placeholder="Description détaillée de la marchandise importée"
                       rows={3}
-                      className={hasError("marchandise") ? "border-red-500" : ""}
+                      className={hasError("marchandise") ? "border-red-500 focus:ring-red-500" : ""}
                     />
                     {hasError("marchandise") && (
-                      <p className="text-xs text-red-500">{getError("marchandise")}</p>
+                      <div className="flex items-start gap-1 mt-1">
+                        <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs text-red-500">{getError("marchandise")}</p>
+                          {getFieldError("marchandise")?.suggestion && (
+                            <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("marchandise")?.suggestion}</p>
+                          )}
+                        </div>
+                      </div>
                     )}
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="codeSh">Code SH (Système Harmonisé) *</Label>
-                      <Input
-                        id="codeSh"
-                        value={formData.codeSh}
-                        onChange={(e) => handleChange("codeSh", e.target.value)}
-                        placeholder="Ex: 0201.10.00"
-                        className={hasError("codeSh") ? "border-red-500" : ""}
-                      />
+                      <div className="relative">
+                        <Input
+                          id="codeSh"
+                          value={formData.codeSh}
+                          onChange={(e) => handleChange("codeSh", e.target.value)}
+                          onBlur={() => handleBlur("codeSh")}
+                          placeholder="Ex: 0201.10.00"
+                          className={hasError("codeSh") ? "border-red-500 focus:ring-red-500" : touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 ? "border-green-500" : ""}
+                        />
+                        {touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 && (
+                          <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                        )}
+                      </div>
+                      {touchedFields.has("codeSh") && !fieldErrors["codeSh"] && formData.codeSh.length >= 4 && (
+                        <p className="text-xs text-green-600 flex items-center gap-1">
+                          <Check className="h-3 w-3" /> Catégorie: {getSHCategory(formData.codeSh)}
+                        </p>
+                      )}
                       {hasError("codeSh") && (
-                        <p className="text-xs text-red-500">{getError("codeSh")}</p>
+                        <div className="flex items-start gap-1 mt-1">
+                          <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-xs text-red-500">{getError("codeSh")}</p>
+                            {getFieldError("codeSh")?.suggestion && (
+                              <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("codeSh")?.suggestion}</p>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="paysOrigine">Pays d'origine *</Label>
-                      <Input
-                        id="paysOrigine"
-                        value={formData.paysOrigine}
-                        onChange={(e) => handleChange("paysOrigine", e.target.value)}
-                        placeholder="Ex: France, Chine, USA"
-                        className={hasError("paysOrigine") ? "border-red-500" : ""}
-                      />
+                      <div className="relative">
+                        <Input
+                          id="paysOrigine"
+                          value={formData.paysOrigine}
+                          onChange={(e) => handleChange("paysOrigine", e.target.value.toUpperCase())}
+                          onBlur={() => handleBlur("paysOrigine")}
+                          placeholder="Ex: FR, CN, US"
+                          maxLength={2}
+                          className={hasError("paysOrigine") ? "border-red-500 focus:ring-red-500" : touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 ? "border-green-500" : ""}
+                        />
+                        {touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 && (
+                          <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                        )}
+                      </div>
+                      {touchedFields.has("paysOrigine") && !fieldErrors["paysOrigine"] && formData.paysOrigine.length === 2 && (
+                        <p className="text-xs text-green-600 flex items-center gap-1">
+                          <Check className="h-3 w-3" /> {getCountryName(formData.paysOrigine)}
+                        </p>
+                      )}
                       {hasError("paysOrigine") && (
-                        <p className="text-xs text-red-500">{getError("paysOrigine")}</p>
+                        <div className="flex items-start gap-1 mt-1">
+                          <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-xs text-red-500">{getError("paysOrigine")}</p>
+                            {getFieldError("paysOrigine")?.suggestion && (
+                              <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("paysOrigine")?.suggestion}</p>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1337,11 +1741,20 @@ export default function ReceptionDUM() {
                         step="0.01"
                         value={formData.poids}
                         onChange={(e) => handleChange("poids", e.target.value)}
+                        onBlur={() => handleBlur("poids")}
                         placeholder="0.00"
-                        className={hasError("poids") ? "border-red-500" : ""}
+                        className={hasError("poids") ? "border-red-500 focus:ring-red-500" : ""}
                       />
                       {hasError("poids") && (
-                        <p className="text-xs text-red-500">{getError("poids")}</p>
+                        <div className="flex items-start gap-1 mt-1">
+                          <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-xs text-red-500">{getError("poids")}</p>
+                            {getFieldError("poids")?.suggestion && (
+                              <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("poids")?.suggestion}</p>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                     <div className="space-y-2">
@@ -1625,11 +2038,20 @@ export default function ReceptionDUM() {
                           id="lieuStockage"
                           value={formData.lieuStockage}
                           onChange={(e) => handleChange("lieuStockage", e.target.value)}
+                          onBlur={() => handleBlur("lieuStockage")}
                           placeholder="Ex: Entrepôt sous douane, Zone franche..."
-                          className={hasError("lieuStockage") ? "border-red-500" : ""}
+                          className={hasError("lieuStockage") ? "border-red-500 focus:ring-red-500" : ""}
                         />
                         {hasError("lieuStockage") && (
-                          <p className="text-xs text-red-500">{getError("lieuStockage")}</p>
+                          <div className="flex items-start gap-1 mt-1">
+                            <AlertCircle className="h-3 w-3 text-red-500 mt-0.5 flex-shrink-0" />
+                            <div>
+                              <p className="text-xs text-red-500">{getError("lieuStockage")}</p>
+                              {getFieldError("lieuStockage")?.suggestion && (
+                                <p className="text-xs text-red-400 mt-0.5">💡 {getFieldError("lieuStockage")?.suggestion}</p>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                       <div className="space-y-2">

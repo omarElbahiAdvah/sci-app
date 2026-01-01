@@ -1173,6 +1173,85 @@ const importateursRouter = router({
 // ROUTER PRINCIPAL
 // ============================================================================
 
+// ============================================================================
+// ROUTER HISTORIQUE DES VALIDATIONS
+// ============================================================================
+
+const validationHistoryRouter = router({
+  // Enregistrer une tentative de validation échouée
+  create: publicProcedure
+    .input(z.object({
+      source: z.enum(["manuel", "portnet", "csv_import"]),
+      donneesSubmises: z.record(z.string(), z.any()),
+      erreurs: z.array(z.object({
+        code: z.string(),
+        field: z.string(),
+        message: z.string(),
+        suggestion: z.string().optional(),
+      })),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const userId = ctx.user?.id;
+      const userType = ctx.user ? (ctx.user.role === "importateur" ? "importateur" : "agent") : "anonyme";
+      
+      const id = await db.createValidationHistory({
+        source: input.source,
+        donneesSubmises: input.donneesSubmises,
+        erreurs: input.erreurs,
+        userId,
+        userType: userType as any,
+        ipAddress: ctx.req.headers["x-forwarded-for"] as string || ctx.req.socket?.remoteAddress,
+        userAgent: ctx.req.headers["user-agent"],
+      });
+      
+      return { id, success: true };
+    }),
+
+  // Récupérer l'historique des validations
+  list: protectedProcedure
+    .input(z.object({
+      source: z.string().optional(),
+      dateDebut: z.date().optional(),
+      dateFin: z.date().optional(),
+      limit: z.number().optional(),
+      offset: z.number().optional(),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      // Vérifier les droits (admin ou agent_cellule)
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+      }
+      return await db.getValidationHistory(input);
+    }),
+
+  // Statistiques des validations
+  stats: protectedProcedure
+    .input(z.object({
+      dateDebut: z.date().optional(),
+      dateFin: z.date().optional(),
+    }).optional())
+    .query(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+      }
+      return await db.getValidationHistoryStats(input?.dateDebut, input?.dateFin);
+    }),
+
+  // Erreurs les plus fréquentes
+  erreursFrequentes: protectedProcedure
+    .input(z.object({ limit: z.number().optional() }).optional())
+    .query(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin" && ctx.user.role !== "agent_cellule") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux administrateurs" });
+      }
+      return await db.getErreursFrequentes(input?.limit || 10);
+    }),
+});
+
+// ============================================================================
+// ROUTER PRINCIPAL
+// ============================================================================
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -1195,6 +1274,7 @@ export const appRouter = router({
   messages: messagesRouter,
   demandesDocuments: demandesDocumentsRouter,
   importateurs: importateursRouter,
+  validationHistory: validationHistoryRouter,
   pdf: router({
     controleDocumentaire: protectedProcedure
       .input(z.object({ id: z.number() }))

@@ -26,6 +26,7 @@ import AgenceLogin from "@/pages/agence/AgenceLogin";
 import AgenceAccueil from "@/pages/agence/AgenceAccueil";
 import AgenceDossiers from "@/pages/agence/AgenceDossiers";
 import AgenceDossierDetail from "@/pages/agence/AgenceDossierDetail";
+import ValidationHistory from "@/pages/ValidationHistory";
 
 function App() {
   const { user, loading } = useAuth();
@@ -77,6 +78,7 @@ function App() {
           <Route path="/rapports" component={Rapports} />
           <Route path="/recherche" component={Recherche} />
           <Route path="/historique" component={Historique} />
+          <Route path="/validation-history" component={ValidationHistory} />
               <Route path="/communication" component={Communication} />
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />

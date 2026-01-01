@@ -430,3 +430,45 @@ export const demandesDocuments = mysqlTable("demandes_documents", {
 
 export type DemandeDocument = typeof demandesDocuments.$inferSelect;
 export type InsertDemandeDocument = typeof demandesDocuments.$inferInsert;
+
+// ============================================================================
+// HISTORIQUE DES VALIDATIONS ÉCHOUÉES
+// ============================================================================
+
+export const validationHistory = mysqlTable("validation_history", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Source de la tentative
+  source: mysqlEnum("source", ["manuel", "portnet", "csv_import"]).notNull(),
+  
+  // Données soumises (stockées en JSON pour analyse)
+  donneesSubmises: json("donneesSubmises").notNull(),
+  
+  // Erreurs de validation
+  erreurs: json("erreurs").notNull(), // Liste des erreurs avec code, champ, message
+  nombreErreurs: int("nombreErreurs").notNull(),
+  
+  // Catégories d'erreurs (pour statistiques)
+  erreursICE: boolean("erreursICE").default(false),
+  erreursCodeSH: boolean("erreursCodeSH").default(false),
+  erreursPays: boolean("erreursPays").default(false),
+  erreursValeur: boolean("erreursValeur").default(false),
+  erreursPoids: boolean("erreursPoids").default(false),
+  erreursDate: boolean("erreursDate").default(false),
+  erreursIncoterm: boolean("erreursIncoterm").default(false),
+  erreursAutre: boolean("erreursAutre").default(false),
+  
+  // Informations utilisateur (si connecté)
+  userId: int("userId"),
+  userType: mysqlEnum("userType", ["agent", "importateur", "anonyme"]).default("anonyme"),
+  
+  // Informations de contexte
+  ipAddress: varchar("ipAddress", { length: 50 }),
+  userAgent: text("userAgent"),
+  
+  // Horodatage
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type ValidationHistory = typeof validationHistory.$inferSelect;
+export type InsertValidationHistory = typeof validationHistory.$inferInsert;

@@ -310,3 +310,16 @@
 - [x] Import en masse depuis fichier CSV/Excel
 - [x] Gestion des erreurs et messages de validation
 - [x] Historique des réceptions récentes
+
+## Phase 20: Validation métier spécifique
+- [x] Créer un module de validation métier réutilisable
+- [x] Validation du format ICE marocain (15 chiffres)
+- [x] Validation des codes SH (format 4-10 chiffres, préfixes valides)
+- [x] Cohérence poids/valeur (ratios réalistes par catégorie)
+- [x] Validation des dates (pas futures, cohérence embarquement/arrivée)
+- [x] Validation des montants (positifs, devise valide)
+- [x] Validation des codes pays ISO
+- [x] Règles métier douanières (régimes, incoterms valides)
+- [x] Messages d'erreur clairs et contextuels en français
+- [x] Intégration dans le formulaire Réception DUM
+- [x] Affichage visuel des erreurs (icônes, couleurs)

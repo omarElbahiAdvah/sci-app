@@ -1,5 +1,21 @@
 import React, { useState, useRef } from "react";
 import { trpc } from "@/lib/trpc";
+import {
+  validateICE,
+  validateCodeSH,
+  validatePoidsValeur,
+  validateCodePays,
+  validateIncoterm,
+  validateDates,
+  getSHCategory,
+  getCountryName,
+  formatICE,
+  formatCodeSH,
+  getCountriesList,
+  getIncotermsList,
+  ValidationError as MetierValidationError,
+  ValidationWarning
+} from "@shared/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -213,51 +229,340 @@ const typesColis = [
   { value: "caisse", label: "Caisse" },
 ];
 
-// Validation des données
+// Types pour la validation
 interface ValidationError {
   field: string;
   message: string;
+  suggestion?: string;
+  code?: string;
 }
 
-function validateForm(data: DUMFormData): ValidationError[] {
+interface ValidationWarningLocal {
+  field: string;
+  message: string;
+  code?: string;
+}
+
+interface ValidationResult {
+  errors: ValidationError[];
+  warnings: ValidationWarningLocal[];
+}
+
+// Fonction de validation complète utilisant le module de validation métier
+function validateForm(data: DUMFormData): ValidationResult {
   const errors: ValidationError[] = [];
+  const warnings: ValidationWarningLocal[] = [];
   
-  // Champs obligatoires
-  if (!data.numeroDum) errors.push({ field: "numeroDum", message: "Le numéro DUM est obligatoire" });
-  if (!data.bureauDouane) errors.push({ field: "bureauDouane", message: "Le bureau de douane est obligatoire" });
-  if (!data.importateur) errors.push({ field: "importateur", message: "Le nom de l'importateur est obligatoire" });
-  if (!data.ice) errors.push({ field: "ice", message: "L'ICE est obligatoire" });
-  if (!data.marchandise) errors.push({ field: "marchandise", message: "La description de la marchandise est obligatoire" });
-  if (!data.codeSh) errors.push({ field: "codeSh", message: "Le code SH est obligatoire" });
-  if (!data.paysOrigine) errors.push({ field: "paysOrigine", message: "Le pays d'origine est obligatoire" });
-  if (!data.poids) errors.push({ field: "poids", message: "Le poids est obligatoire" });
-  if (!data.valeurDouaniere) errors.push({ field: "valeurDouaniere", message: "La valeur douanière est obligatoire" });
-  if (!data.lieuStockage) errors.push({ field: "lieuStockage", message: "Le lieu de stockage est obligatoire" });
-  
-  // Validation du format ICE (15 chiffres)
-  if (data.ice && !/^\d{15}$/.test(data.ice)) {
-    errors.push({ field: "ice", message: "L'ICE doit contenir exactement 15 chiffres" });
+  // ========== CHAMPS OBLIGATOIRES ==========
+  if (!data.numeroDum) {
+    errors.push({ 
+      field: "numeroDum", 
+      message: "Le numéro DUM est obligatoire",
+      suggestion: "Format attendu: DUM-AAAA-NNNNNN (ex: DUM-2026-000001)",
+      code: "NUMERO_DUM_REQUIRED"
+    });
+  } else if (!/^DUM-\d{4}-\d{6}$/.test(data.numeroDum)) {
+    warnings.push({
+      field: "numeroDum",
+      message: "Le format du numéro DUM est inhabituel. Format recommandé: DUM-AAAA-NNNNNN",
+      code: "NUMERO_DUM_FORMAT"
+    });
   }
   
-  // Validation du code SH (format XX.XX.XX ou XXXXXXXX)
-  if (data.codeSh && !/^(\d{2}\.?\d{2}\.?\d{2,4}|\d{6,10})$/.test(data.codeSh.replace(/\./g, ''))) {
-    errors.push({ field: "codeSh", message: "Le code SH doit être au format valide (ex: 0201.10.00)" });
+  if (!data.bureauDouane) {
+    errors.push({ 
+      field: "bureauDouane", 
+      message: "Le bureau de douane est obligatoire",
+      suggestion: "Sélectionnez le bureau de douane de déclaration",
+      code: "BUREAU_REQUIRED"
+    });
   }
   
-  // Validation des valeurs numériques
-  if (data.poids && (isNaN(parseFloat(data.poids)) || parseFloat(data.poids) <= 0)) {
-    errors.push({ field: "poids", message: "Le poids doit être un nombre positif" });
-  }
-  if (data.valeurDouaniere && (isNaN(parseFloat(data.valeurDouaniere)) || parseFloat(data.valeurDouaniere) <= 0)) {
-    errors.push({ field: "valeurDouaniere", message: "La valeur douanière doit être un nombre positif" });
+  if (!data.importateur) {
+    errors.push({ 
+      field: "importateur", 
+      message: "Le nom de l'importateur est obligatoire",
+      suggestion: "Saisissez la raison sociale complète de l'importateur",
+      code: "IMPORTATEUR_REQUIRED"
+    });
   }
   
-  // Validation email
+  if (!data.marchandise) {
+    errors.push({ 
+      field: "marchandise", 
+      message: "La description de la marchandise est obligatoire",
+      suggestion: "Décrivez précisément la nature et les caractéristiques de la marchandise",
+      code: "MARCHANDISE_REQUIRED"
+    });
+  }
+  
+  if (!data.lieuStockage) {
+    errors.push({ 
+      field: "lieuStockage", 
+      message: "Le lieu de stockage est obligatoire",
+      suggestion: "Indiquez l'entrepôt ou le lieu où la marchandise sera stockée",
+      code: "LIEU_STOCKAGE_REQUIRED"
+    });
+  }
+  
+  // ========== VALIDATION ICE (Module métier) ==========
+  if (!data.ice) {
+    errors.push({ 
+      field: "ice", 
+      message: "L'ICE est obligatoire pour toute déclaration d'importation",
+      suggestion: "Veuillez saisir l'Identifiant Commun de l'Entreprise (15 chiffres)",
+      code: "ICE_REQUIRED"
+    });
+  } else {
+    const iceResult = validateICE(data.ice);
+    iceResult.errors.forEach(err => {
+      errors.push({
+        field: "ice",
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    iceResult.warnings.forEach(warn => {
+      warnings.push({
+        field: "ice",
+        message: warn.message,
+        code: warn.code
+      });
+    });
+  }
+  
+  // ========== VALIDATION CODE SH (Module métier) ==========
+  if (!data.codeSh) {
+    errors.push({ 
+      field: "codeSh", 
+      message: "Le code SH est obligatoire pour identifier la marchandise",
+      suggestion: "Consultez la nomenclature douanière pour trouver le code approprié",
+      code: "SH_REQUIRED"
+    });
+  } else {
+    const shResult = validateCodeSH(data.codeSh);
+    shResult.errors.forEach(err => {
+      errors.push({
+        field: "codeSh",
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    shResult.warnings.forEach(warn => {
+      // Filtrer l'info de catégorie (pas un warning réel)
+      if (warn.code !== 'SH_CATEGORY_INFO') {
+        warnings.push({
+          field: "codeSh",
+          message: warn.message,
+          code: warn.code
+        });
+      }
+    });
+  }
+  
+  // ========== VALIDATION PAYS D'ORIGINE (Module métier) ==========
+  if (!data.paysOrigine) {
+    errors.push({ 
+      field: "paysOrigine", 
+      message: "Le pays d'origine est obligatoire",
+      suggestion: "Sélectionnez le pays d'origine de la marchandise (code ISO 2 lettres)",
+      code: "PAYS_REQUIRED"
+    });
+  } else {
+    const paysResult = validateCodePays(data.paysOrigine);
+    paysResult.errors.forEach(err => {
+      errors.push({
+        field: "paysOrigine",
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    paysResult.warnings.forEach(warn => {
+      warnings.push({
+        field: "paysOrigine",
+        message: warn.message,
+        code: warn.code
+      });
+    });
+  }
+  
+  // ========== VALIDATION POIDS/VALEUR (Module métier) ==========
+  const poidsBrut = parseFloat(data.poids) || 0;
+  const poidsNet = parseFloat(data.poidsNet) || poidsBrut;
+  const valeurFOB = parseFloat(data.valeurFob) || parseFloat(data.valeurDouaniere) || 0;
+  
+  if (!data.poids) {
+    errors.push({ 
+      field: "poids", 
+      message: "Le poids brut est obligatoire",
+      suggestion: "Indiquez le poids total de la marchandise avec emballage en kg",
+      code: "POIDS_REQUIRED"
+    });
+  } else if (poidsBrut <= 0) {
+    errors.push({ 
+      field: "poids", 
+      message: "Le poids brut doit être supérieur à 0",
+      suggestion: "Vérifiez le poids total de la marchandise avec emballage",
+      code: "POIDS_INVALID"
+    });
+  }
+  
+  if (!data.valeurDouaniere) {
+    errors.push({ 
+      field: "valeurDouaniere", 
+      message: "La valeur douanière est obligatoire",
+      suggestion: "Calculez la valeur douanière: FOB + Fret + Assurance",
+      code: "VALEUR_REQUIRED"
+    });
+  } else if (parseFloat(data.valeurDouaniere) <= 0) {
+    errors.push({ 
+      field: "valeurDouaniere", 
+      message: "La valeur douanière doit être supérieure à 0",
+      suggestion: "Indiquez la valeur de la marchandise en devise",
+      code: "VALEUR_INVALID"
+    });
+  }
+  
+  // Validation cohérence poids/valeur si les deux sont renseignés
+  if (poidsBrut > 0 && valeurFOB > 0) {
+    const poidsValeurResult = validatePoidsValeur(poidsBrut, poidsNet || poidsBrut, valeurFOB, data.codeSh);
+    poidsValeurResult.errors.forEach(err => {
+      errors.push({
+        field: err.field === 'poidsBrut' ? 'poids' : err.field === 'poidsNet' ? 'poidsNet' : 'valeurDouaniere',
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    poidsValeurResult.warnings.forEach(warn => {
+      warnings.push({
+        field: warn.field === 'poidsBrut' ? 'poids' : warn.field === 'poidsNet' ? 'poidsNet' : 'valeurDouaniere',
+        message: warn.message,
+        code: warn.code
+      });
+    });
+  }
+  
+  // ========== VALIDATION INCOTERM (Module métier) ==========
+  if (data.incoterm) {
+    const incotermResult = validateIncoterm(data.incoterm, data.modeTransport);
+    incotermResult.errors.forEach(err => {
+      errors.push({
+        field: "incoterm",
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    incotermResult.warnings.forEach(warn => {
+      warnings.push({
+        field: "incoterm",
+        message: warn.message,
+        code: warn.code
+      });
+    });
+  }
+  
+  // ========== VALIDATION DATES (Module métier) ==========
+  if (data.dateConnaissement || data.dateDepot) {
+    const datesResult = validateDates(
+      data.dateConnaissement ? new Date(data.dateConnaissement) : undefined,
+      undefined, // date arrivée non disponible dans le formulaire actuel
+      data.dateDepot ? new Date(data.dateDepot) : undefined
+    );
+    datesResult.errors.forEach(err => {
+      errors.push({
+        field: err.field === 'dateEmbarquement' ? 'dateConnaissement' : 'dateDepot',
+        message: err.message,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+    datesResult.warnings.forEach(warn => {
+      warnings.push({
+        field: warn.field === 'dateEmbarquement' ? 'dateConnaissement' : 'dateDepot',
+        message: warn.message,
+        code: warn.code
+      });
+    });
+  }
+  
+  // ========== VALIDATION EMAIL ==========
   if (data.emailImportateur && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.emailImportateur)) {
-    errors.push({ field: "emailImportateur", message: "L'email n'est pas valide" });
+    errors.push({ 
+      field: "emailImportateur", 
+      message: "L'adresse email n'est pas valide",
+      suggestion: "Format attendu: exemple@domaine.com",
+      code: "EMAIL_INVALID"
+    });
   }
   
-  return errors;
+  // ========== VALIDATION TÉLÉPHONE ==========
+  if (data.telephoneImportateur && !/^[+]?[\d\s-]{8,15}$/.test(data.telephoneImportateur)) {
+    warnings.push({
+      field: "telephoneImportateur",
+      message: "Le format du numéro de téléphone semble inhabituel",
+      code: "TELEPHONE_FORMAT"
+    });
+  }
+  
+  // ========== VALIDATION VALEUR DOUANIÈRE ==========
+  const valeurFobNum = parseFloat(data.valeurFob) || 0;
+  const valeurFretNum = parseFloat(data.valeurFret) || 0;
+  const valeurAssuranceNum = parseFloat(data.valeurAssurance) || 0;
+  const valeurDouaniereNum = parseFloat(data.valeurDouaniere) || 0;
+  
+  // Vérifier la cohérence: Valeur douanière = FOB + Fret + Assurance
+  if (valeurFobNum > 0 && valeurDouaniereNum > 0) {
+    const valeurCalculee = valeurFobNum + valeurFretNum + valeurAssuranceNum;
+    const ecart = Math.abs(valeurDouaniereNum - valeurCalculee);
+    const ecartPourcent = (ecart / valeurDouaniereNum) * 100;
+    
+    if (ecartPourcent > 5 && ecart > 100) {
+      warnings.push({
+        field: "valeurDouaniere",
+        message: `La valeur douanière (${valeurDouaniereNum.toLocaleString()}) diffère de FOB+Fret+Assurance (${valeurCalculee.toLocaleString()}). Écart: ${ecartPourcent.toFixed(1)}%`,
+        code: "VALEUR_INCOHERENCE"
+      });
+    }
+  }
+  
+  // ========== VALIDATION NOMBRE DE COLIS ==========
+  if (data.nombreColis) {
+    const nbColis = parseInt(data.nombreColis);
+    if (isNaN(nbColis) || nbColis <= 0) {
+      errors.push({
+        field: "nombreColis",
+        message: "Le nombre de colis doit être un entier positif",
+        suggestion: "Indiquez le nombre total de colis de l'expédition",
+        code: "COLIS_INVALID"
+      });
+    } else if (nbColis > 10000) {
+      warnings.push({
+        field: "nombreColis",
+        message: `Le nombre de colis (${nbColis}) est très élevé. Vérifiez cette information.`,
+        code: "COLIS_ELEVE"
+      });
+    }
+  }
+  
+  // ========== VALIDATION ICE TRANSITAIRE ==========
+  if (data.iceTransitaire && data.iceTransitaire.length > 0) {
+    const iceTransResult = validateICE(data.iceTransitaire);
+    iceTransResult.errors.forEach(err => {
+      errors.push({
+        field: "iceTransitaire",
+        message: `ICE Transitaire: ${err.message}`,
+        suggestion: err.suggestion,
+        code: err.code
+      });
+    });
+  }
+  
+  return { errors, warnings };
 }
 
 // Interface pour l'import en masse
@@ -283,6 +588,7 @@ export default function ReceptionDUM() {
   const [activeTab, setActiveTab] = useState("manuel");
   const [formData, setFormData] = useState<DUMFormData>(initialFormData);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
+  const [validationWarnings, setValidationWarnings] = useState<ValidationWarningLocal[]>([]);
   const [showPreview, setShowPreview] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [createdDum, setCreatedDum] = useState<any>(null);
@@ -341,14 +647,20 @@ export default function ReceptionDUM() {
 
   // Validation et prévisualisation
   const handlePreview = () => {
-    const errors = validateForm(formData);
-    setValidationErrors(errors);
+    const result = validateForm(formData);
+    setValidationErrors(result.errors);
+    setValidationWarnings(result.warnings);
     
-    if (errors.length === 0) {
+    if (result.errors.length === 0) {
       setShowPreview(true);
+      if (result.warnings.length > 0) {
+        toast.warning("Attention", {
+          description: `${result.warnings.length} avertissement(s) à vérifier`,
+        });
+      }
     } else {
       toast.error("Formulaire incomplet", {
-        description: `${errors.length} erreur(s) de validation détectée(s)`,
+        description: `${result.errors.length} erreur(s) de validation détectée(s)`,
       });
     }
   };
@@ -633,15 +945,43 @@ export default function ReceptionDUM() {
 
           {/* Erreurs de validation */}
           {validationErrors.length > 0 && (
-            <Alert variant="destructive">
+            <Alert variant="destructive" className="border-red-500">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Erreurs de validation</AlertTitle>
+              <AlertTitle className="font-bold">Erreurs de validation ({validationErrors.length})</AlertTitle>
               <AlertDescription>
-                <ul className="list-disc list-inside mt-2">
+                <div className="mt-2 space-y-2">
                   {validationErrors.map((error, idx) => (
-                    <li key={idx}>{error.message}</li>
+                    <div key={idx} className="flex flex-col gap-1 p-2 bg-red-50 dark:bg-red-950 rounded">
+                      <div className="flex items-center gap-2">
+                        <X className="h-4 w-4 text-red-600" />
+                        <span className="font-medium text-red-700 dark:text-red-300">{error.message}</span>
+                      </div>
+                      {error.suggestion && (
+                        <span className="text-sm text-red-600 dark:text-red-400 ml-6">
+                          💡 {error.suggestion}
+                        </span>
+                      )}
+                    </div>
                   ))}
-                </ul>
+                </div>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Avertissements de validation */}
+          {validationWarnings.length > 0 && validationErrors.length === 0 && (
+            <Alert className="border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
+              <AlertTriangle className="h-4 w-4 text-yellow-600" />
+              <AlertTitle className="font-bold text-yellow-700 dark:text-yellow-300">Avertissements ({validationWarnings.length})</AlertTitle>
+              <AlertDescription>
+                <div className="mt-2 space-y-2">
+                  {validationWarnings.map((warning, idx) => (
+                    <div key={idx} className="flex items-start gap-2 p-2 bg-yellow-100 dark:bg-yellow-900 rounded">
+                      <Info className="h-4 w-4 text-yellow-600 mt-0.5" />
+                      <span className="text-yellow-700 dark:text-yellow-300">{warning.message}</span>
+                    </div>
+                  ))}
+                </div>
               </AlertDescription>
             </Alert>
           )}

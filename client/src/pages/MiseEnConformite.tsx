@@ -1,4 +1,5 @@
 import { trpc } from "@/lib/trpc";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,8 @@ export default function MiseEnConformite() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statutFilter, setStatutFilter] = useState<string>("tous");
   const [typeFilter, setTypeFilter] = useState<string>("tous");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
+  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedMise, setSelectedMise] = useState<any>(null);
 
@@ -110,8 +113,20 @@ export default function MiseEnConformite() {
 
     const matchesStatut = statutFilter === "tous" || mise.statut === statutFilter;
     const matchesType = typeFilter === "tous" || mise.typeNonConformite === typeFilter;
+    
+    // Filtre par date
+    let matchesDate = true;
+    if (dateFrom || dateTo) {
+      const miseDate = new Date(mise.createdAt);
+      if (dateFrom && miseDate < dateFrom) matchesDate = false;
+      if (dateTo) {
+        const dateToEnd = new Date(dateTo);
+        dateToEnd.setHours(23, 59, 59, 999);
+        if (miseDate > dateToEnd) matchesDate = false;
+      }
+    }
 
-    return matchesSearch && matchesStatut && matchesType;
+    return matchesSearch && matchesStatut && matchesType && matchesDate;
   }) || [];
 
   const typesNonConformite = [
@@ -350,6 +365,25 @@ export default function MiseEnConformite() {
                 ))}
               </SelectContent>
             </Select>
+            <DateRangePicker
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onDateFromChange={setDateFrom}
+              onDateToChange={setDateTo}
+              placeholder="Période"
+            />
+            {(dateFrom || dateTo) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDateFrom(undefined);
+                  setDateTo(undefined);
+                }}
+              >
+                Effacer dates
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -444,3 +444,19 @@
 - [x] Créer des analyses en laboratoire avec paramètres et résultats
 - [x] Créer des mises en conformité avec actions correctives
 - [x] Lier les contrôles aux DUM existantes pour un scénario complet
+
+## Phase 32: Filtres avancés par statut et date
+- [ ] Ajouter un filtre par plage de dates dans le module Contrôle documentaire
+- [ ] Ajouter un filtre par plage de dates dans le module Contrôle physique
+- [ ] Ajouter un filtre par plage de dates dans le module Contrôle analyse
+- [ ] Ajouter un filtre par plage de dates dans le module Mise en conformité
+- [ ] Créer un composant DateRangePicker réutilisable
+
+## Phase 26: Filtres par statut et date dans les modules de contrôle
+- [x] Mise en Conformité : Ajout du DateRangePicker pour filtrer par période
+- [x] Mise en Conformité : Logique de filtrage par date implémentée
+- [x] Contrôle Documentaire : DateRangePicker et filtrage par date fonctionnels
+- [x] Contrôle Physique : DateRangePicker et filtrage par date fonctionnels
+- [x] Contrôle Analyse : DateRangePicker et filtrage par date fonctionnels
+- [x] Tous les modules : Bouton "Effacer dates" pour réinitialiser le filtre
+- [x] Tous les modules : Raccourcis "7 derniers jours" et "30 derniers jours"

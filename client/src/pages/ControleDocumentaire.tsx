@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,8 @@ import { toast as showToast } from "sonner";
 export default function ControleDocumentaire() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatut, setFilterStatut] = useState<string>("all");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
+  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
   const [selectedControle, setSelectedControle] = useState<any>(null);
   const [showFormModal, setShowFormModal] = useState(false);
   
@@ -85,7 +88,20 @@ export default function ControleDocumentaire() {
     const matchesSearch = controle.id.toString().includes(searchTerm) || 
                          controle.dumId.toString().includes(searchTerm);
     const matchesStatut = filterStatut === "all" || controle.statut === filterStatut;
-    return matchesSearch && matchesStatut;
+    
+    // Filtre par date
+    let matchesDate = true;
+    if (dateFrom || dateTo) {
+      const controleDate = controle.dateDebut ? new Date(controle.dateDebut) : new Date(controle.createdAt);
+      if (dateFrom && controleDate < dateFrom) matchesDate = false;
+      if (dateTo) {
+        const dateToEnd = new Date(dateTo);
+        dateToEnd.setHours(23, 59, 59, 999);
+        if (controleDate > dateToEnd) matchesDate = false;
+      }
+    }
+    
+    return matchesSearch && matchesStatut && matchesDate;
   });
 
   const getStatusBadge = (statut: string) => {
@@ -232,6 +248,14 @@ export default function ControleDocumentaire() {
                 <SelectItem value="termine">Terminé</SelectItem>
               </SelectContent>
             </Select>
+            <DateRangePicker
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+              onDateFromChange={setDateFrom}
+              onDateToChange={setDateTo}
+              placeholder="Filtrer par date"
+              className="w-64"
+            />
           </div>
 
           {isLoading ? (

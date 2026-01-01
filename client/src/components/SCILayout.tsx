@@ -36,6 +36,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
 import { NotificationBell } from "@/components/NotificationBell";
+import { Footer } from "@/components/Footer";
 
 interface SCILayoutProps {
   children: React.ReactNode;
@@ -276,7 +277,10 @@ export function SCILayout({ children }: SCILayoutProps) {
         </header>
 
         {/* Page content */}
-        <main className="p-6">{children}</main>
+        <main className="p-6 min-h-[calc(100vh-16rem)]">{children}</main>
+        
+        {/* Footer */}
+        <Footer />
       </div>
     </div>
   );

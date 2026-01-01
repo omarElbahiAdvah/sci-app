@@ -428,3 +428,8 @@
 - [x] Remplacer le logo SCI Maroc par le logo officiel du Ministère de l'Industrie et du Commerce
 - [x] Mettre à jour le titre de l'application
 - [x] Ajuster le composant SCILayout
+
+## Phase 29: Branding complet
+- [x] Créer et intégrer le favicon à partir du logo du Ministère
+- [x] Personnaliser la palette de couleurs (rouge et vert marocain)
+- [x] Ajouter un pied de page avec coordonnées officielles et mentions légales

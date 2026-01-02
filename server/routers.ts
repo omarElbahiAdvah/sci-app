@@ -2041,6 +2041,113 @@ export const appRouter = router({
       return await db.getEcartsStats();
     }),
   }),
+
+  // Router pour le chatbot KMS/RAG
+  chatbot: router({
+    ask: protectedProcedure
+      .input(z.object({
+        question: z.string(),
+        dumId: z.number().optional(),
+        importateurICE: z.string().optional(),
+        context: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        // Analyser la question et récupérer les données pertinentes
+        const questionLower = input.question.toLowerCase();
+        
+        // Réponses basées sur le contexte
+        let answer = "";
+        let sources: string[] = [];
+        let type: "text" | "stats" | "list" = "text";
+        let data: any = null;
+        
+        // Questions sur les documents
+        if (questionLower.includes('document') || questionLower.includes('manquant') || questionLower.includes('pièce')) {
+          if (input.dumId) {
+            const dum = await db.getDUMById(input.dumId);
+            if (dum) {
+              const docs = dum.documentsJoints ? JSON.parse(JSON.stringify(dum.documentsJoints)) : [];
+              const docsManquants = ['Facture commerciale', 'Certificat d\'origine', 'Liste de colisage'].filter(
+                d => !docs.some((doc: any) => doc.type?.toLowerCase().includes(d.toLowerCase()))
+              );
+              if (docsManquants.length > 0) {
+                answer = `Pour la DUM ${dum.numeroDUM}, les documents suivants sont manquants:`;
+                type = "list";
+                data = docsManquants;
+              } else {
+                answer = `Tous les documents obligatoires sont présents pour la DUM ${dum.numeroDUM}.`;
+              }
+              sources = ['Base de données SCI'];
+            }
+          } else {
+            answer = "Veuillez spécifier une DUM pour vérifier les documents manquants.";
+          }
+        }
+        // Questions sur l'historique importateur
+        else if (questionLower.includes('historique') || questionLower.includes('importateur')) {
+          if (input.importateurICE) {
+            const allDums = await db.getDUMs({});
+            const dums = allDums.filter((d: any) => d.importateurICE === input.importateurICE);
+            const total = dums.length;
+            const conformes = dums.filter((d: any) => d.decisionFinale === 'conforme').length;
+            const nonConformes = dums.filter((d: any) => d.decisionFinale === 'non_conforme').length;
+            
+            answer = `Historique de l'importateur (ICE: ${input.importateurICE}):`;
+            type = "stats";
+            data = {
+              'Total DUM': total,
+              'Conformes': conformes,
+              'Non conformes': nonConformes,
+              'Taux conformité': total > 0 ? `${Math.round((conformes / total) * 100)}%` : 'N/A'
+            };
+            sources = ['Historique des contrôles'];
+          } else if (input.dumId) {
+            const dum = await db.getDUMById(input.dumId);
+            if (dum && dum.importateurICE) {
+              const allDums2 = await db.getDUMs({});
+              const dums = allDums2.filter((d: any) => d.importateurICE === dum.importateurICE);
+              answer = `L'importateur ${dum.importateurNom} a ${dums.length} DUM dans le système.`;
+              sources = ['Base de données SCI'];
+            }
+          } else {
+            answer = "Veuillez spécifier un ICE ou une DUM pour consulter l'historique.";
+          }
+        }
+        // Questions sur les statistiques
+        else if (questionLower.includes('combien') || questionLower.includes('statistique') || questionLower.includes('dossier') || questionLower.includes('traité')) {
+          const stats = await db.getStatistiquesDUM();
+          const now = new Date();
+          const debutMois = new Date(now.getFullYear(), now.getMonth(), 1);
+          
+          answer = "Statistiques du mois en cours:";
+          type = "stats";
+          data = {
+            'Total DUM': stats.total || 0,
+            'En attente': stats.enAttente || 0,
+            'Affectées': stats.affectees || 0,
+            'Conformes': stats.conformes || 0,
+            'Non conformes': stats.nonConformes || 0
+          };
+          sources = ['Tableau de bord SCI'];
+        }
+        // Questions sur les produits rejetés
+        else if (questionLower.includes('rejeté') || questionLower.includes('non conforme') || questionLower.includes('refusé')) {
+          const dums = await db.getDUMs({ statut: 'non_conforme' });
+          const produits = dums.slice(0, 5).map((d: any) => `${d.descriptionMarchandise} (${d.numeroDUM})`);
+          
+          answer = `Derniers produits non conformes (${dums.length} au total):`;
+          type = "list";
+          data = produits.length > 0 ? produits : ['Aucun produit non conforme récent'];
+          sources = ['Registre des contrôles'];
+        }
+        // Question générique
+        else {
+          answer = "Je peux vous aider avec:\n- Les documents manquants d'une DUM\n- L'historique d'un importateur\n- Les statistiques de contrôle\n- Les produits rejetés récemment\n\nPosez-moi une question spécifique!";
+        }
+        
+        return { answer, sources, type, data };
+      }),
+  }),
 });
 
 // Fonctions utilitaires pour l'OCR (simulation)

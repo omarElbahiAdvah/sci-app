@@ -460,3 +460,55 @@
 - [x] Contrôle Analyse : DateRangePicker et filtrage par date fonctionnels
 - [x] Tous les modules : Bouton "Effacer dates" pour réinitialiser le filtre
 - [x] Tous les modules : Raccourcis "7 derniers jours" et "30 derniers jours"
+
+## Phase 27: Restructuration du workflow DUM en 7 étapes
+
+### Étape 1 - Réception DUM
+- [ ] Améliorer la réception DUM avec gestion complète des pièces jointes
+- [ ] Intégration PortNet pour réception automatique
+- [ ] Upload et visualisation des documents (Facture, Certificats, etc.)
+- [ ] Validation des pièces jointes obligatoires
+
+### Étape 2 - Contrôle documentaire et conformité
+- [ ] Comparaison automatique produits vs facture
+- [ ] Vérification de cohérence DUM vs pièces jointes
+- [ ] Interface de validation documentaire améliorée
+
+### Étape 3 - Moteur de Score
+- [ ] Visualisation claire du score de risque
+- [ ] Détail des critères de scoring
+- [ ] Historique des scores par importateur
+
+### Étape 4 - Moteur de règles
+- [ ] Instructions claires par type de contrôle (documentaire, physique, prélèvement)
+- [ ] Affichage des règles applicables à chaque DUM
+- [ ] Configuration des règles métier
+
+### Étape 5 - Affectation automatique
+- [ ] Affectation aléatoire aux 500 contrôleurs du royaume
+- [ ] Gestion de la charge de travail par contrôleur
+- [ ] Répartition géographique intelligente
+
+### Étape 6 - Gestion des prélèvements et laboratoires
+- [ ] Affectation automatique ou manuelle du laboratoire
+- [ ] Suivi complet du laboratoire (nom, durée, résultat)
+- [ ] Communication fluide avec les laboratoires
+- [ ] Tableau de bord des analyses en cours
+
+### Étape 7 - Communication résultats à PortNet
+- [ ] Transmission automatique des résultats
+- [ ] Historique des communications PortNet
+- [ ] Gestion des erreurs de transmission
+
+### Vue Workflow DUM
+- [ ] Créer une page de détail DUM avec timeline des 7 étapes
+- [ ] Visualisation de l'état actuel de chaque DUM
+- [ ] Navigation entre les étapes
+
+## Phase 28: Chatbot KMS/RAG intelligent
+- [ ] Développer le backend du chatbot avec LLM
+- [ ] Indexation des documents joints (RAG)
+- [ ] Requêtes sur l'historique client
+- [ ] Statistiques des dossiers traités/validés/rejetés
+- [ ] Recherche par produits importés
+- [ ] Interface conversationnelle intuitive

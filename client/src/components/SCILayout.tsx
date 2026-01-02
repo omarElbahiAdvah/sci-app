@@ -32,6 +32,7 @@ import {
   Dice5,
   Scan,
   Award,
+  Bot,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -174,6 +175,12 @@ export function SCILayout({ children }: SCILayoutProps) {
       href: "/classement-importateurs",
       icon: Award,
       roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Assistant IA",
+      href: "/chatbot",
+      icon: Bot,
+      roles: ["admin", "agent_cellule", "controleur"],
     },
   ];
 

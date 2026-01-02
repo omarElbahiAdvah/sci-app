@@ -700,8 +700,15 @@ export default function ListeDUM() {
                           </Badge>
                         )}
                       </div>
-                      <div className="text-sm font-medium text-primary">
-                        Voir les détails →
+                      <div className="flex items-center gap-3">
+                        <Link href={`/dum-workflow/${dum.id}`} onClick={(e) => e.stopPropagation()}>
+                          <Button variant="outline" size="sm">
+                            Workflow
+                          </Button>
+                        </Link>
+                        <span className="text-sm font-medium text-primary">
+                          Voir les détails →
+                        </span>
                       </div>
                     </div>
                       </div>

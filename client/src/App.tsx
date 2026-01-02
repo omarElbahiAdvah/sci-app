@@ -33,6 +33,8 @@ import SimulateurRegles from "@/pages/SimulateurRegles";
 import EchantillonnageAleatoire from "@/pages/EchantillonnageAleatoire";
 import ModuleOCR from "@/pages/ModuleOCR";
 import ClassementImportateurs from "@/pages/ClassementImportateurs";
+import DUMWorkflow from "@/pages/DUMWorkflow";
+import ChatbotSCI from "@/pages/ChatbotSCI";
 
 function App() {
   const { user, loading } = useAuth();
@@ -94,7 +96,9 @@ function App() {
               <Route path="/communication" component={Communication} />
         <Route path="/portnet" component={PortNetSimulation} />
           <Route path="/dum/:id" component={DUMDetail} />
+          <Route path="/dum-workflow/:id" component={DUMWorkflow} />
           <Route path="/liste-dum" component={ListeDUM} />
+          <Route path="/chatbot" component={ChatbotSCI} />
           
           {/* Portail Importateurs */}
           <Route path="/portail/login" component={PortailLogin} />

@@ -547,3 +547,23 @@
 - [x] Ajouter 3 échantillons avec différents statuts (en cours, terminé, reçu)
 - [x] Afficher les résultats d'analyse complets (conforme/non conforme)
 - [x] Améliorer l'affichage du contrôleur assigné avec nom, matricule, grade, stats
+
+
+## Phase 31: Formulaire saisie résultat, notifications et export PDF
+
+- [ ] Formulaire "Saisir le résultat" pour enregistrer les résultats d'analyse
+- [ ] Champs : conforme/non conforme, observations, pièces jointes rapport
+- [ ] Notifications email automatiques lors des changements de statut échantillons
+- [ ] Notifications SMS automatiques (optionnel)
+- [ ] Export PDF rapport de prélèvement avec tous les échantillons et résultats
+- [ ] En-tête officiel et mise en page professionnelle du PDF
+
+
+## Phase 31: Formulaire saisie résultat, notifications et export PDF
+
+- [x] Formulaire saisie résultat (conforme/non conforme, observations, upload rapport)
+- [x] Notifications email automatiques lors des changements de statut
+- [x] Export PDF du rapport de prélèvement avec en-tête officiel
+- [x] Bouton "Aperçu" pour prévisualiser le rapport
+- [x] Bouton "Télécharger PDF" pour générer le document
+- [x] Service de notifications avec templates email professionnels

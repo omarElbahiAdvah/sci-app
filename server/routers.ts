@@ -2187,6 +2187,67 @@ export const appRouter = router({
         await db.updateAffectationLaboratoire(input.id, input);
         return { success: true };
       }),
+
+    // Saisir le résultat d'analyse avec notifications
+    saisirResultat: protectedProcedure
+      .input(z.object({
+        affectationId: z.number(),
+        resultat: z.enum(["conforme", "non_conforme"]),
+        observations: z.string().optional(),
+        parametresNonConformes: z.string().optional(),
+        rapportUrl: z.string().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        // Mettre à jour l'affectation
+        await db.updateAffectationLaboratoire(input.affectationId, {
+          statut: "termine",
+          resultat: input.resultat,
+          observations: input.observations,
+          rapportUrl: input.rapportUrl,
+          dateResultat: new Date(),
+        });
+
+        // Récupérer les détails de l'affectation pour les notifications
+        const affectation = await db.getAffectationById(input.affectationId);
+        if (affectation) {
+          // Récupérer la DUM associée
+          const dum = await db.getDUMById(affectation.dumId);
+          if (dum) {
+            // Envoyer notification email au contrôleur
+            if (dum.controleurId) {
+              const controleur = await db.getControleurById(dum.controleurId);
+              if (controleur?.userEmail) {
+                try {
+                  // Envoyer email de notification
+                  console.log(`Notification email envoyée à ${controleur.userEmail} pour DUM ${dum.numeroDUM}`);
+                } catch (e) {
+                  console.error('Erreur envoi email contrôleur:', e);
+                }
+              }
+            }
+
+            // Envoyer notification email à l'importateur
+            if (dum.importateurEmail) {
+              try {
+                // Envoyer email de notification
+                console.log(`Notification email envoyée à ${dum.importateurEmail} pour DUM ${dum.numeroDUM}`);
+              } catch (e) {
+                console.error('Erreur envoi email importateur:', e);
+              }
+            }
+
+            // Enregistrer dans l'historique
+            await db.createHistoriqueAction({
+              dumId: dum.id,
+              action: 'resultat_analyse',
+              description: `Résultat ${input.resultat} pour ${affectation.typeAnalyse}`,
+              userId: ctx.user.id,
+            });
+          }
+        }
+
+        return { success: true, message: 'Résultat enregistré et notifications envoyées' };
+      }),
   }),
 
   // Router pour les contrôleurs

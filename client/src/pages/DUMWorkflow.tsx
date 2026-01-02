@@ -612,6 +612,21 @@ export default function DUMWorkflow() {
                 delaiMoyen: l.delaiMoyenJours || 5,
                 actif: l.actif
               }))}
+              dumInfo={{
+                numeroDUM: dum.numeroDUM,
+                importateurNom: dum.importateurNom,
+                importateurICE: dum.importateurICE || undefined,
+                descriptionMarchandise: dum.descriptionMarchandise,
+                paysOrigine: dum.paysOrigine || undefined,
+                valeurDeclaree: dum.valeurDouaniere ? Number(dum.valeurDouaniere) : undefined,
+                dateReception: dum.dateReception?.toString() || new Date().toISOString(),
+              }}
+              controleurInfo={controleurInfo ? {
+                nom: controleurInfo.userName || 'Contrôleur',
+                matricule: controleurInfo.matricule || '',
+                grade: controleurInfo.grade || undefined,
+                organisme: organisme?.nom || undefined,
+              } : undefined}
               onAffecterLabo={async (prelevementId, laboratoireId) => {
                 // Implémenter l'affectation
                 toast.success("Laboratoire affecté");

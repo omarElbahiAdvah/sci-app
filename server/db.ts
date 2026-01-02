@@ -2173,6 +2173,25 @@ export async function getAffectationsLaboratoires(filters?: {
   return query.orderBy(desc(schema.affectationsLaboratoires.dateAffectation));
 }
 
+export async function getAffectationById(id: number) {
+  const results = await db.select({
+    id: schema.affectationsLaboratoires.id,
+    dumId: schema.affectationsLaboratoires.dumId,
+    laboratoireId: schema.affectationsLaboratoires.laboratoireId,
+    typeAnalyse: schema.affectationsLaboratoires.typeAnalyse,
+    numeroEchantillon: schema.affectationsLaboratoires.numeroEchantillon,
+    statut: schema.affectationsLaboratoires.statut,
+    resultat: schema.affectationsLaboratoires.resultat,
+    observations: schema.affectationsLaboratoires.observations,
+    dateAffectation: schema.affectationsLaboratoires.dateAffectation,
+    laboratoireNom: schema.laboratoiresAgrees.nom,
+  })
+    .from(schema.affectationsLaboratoires)
+    .leftJoin(schema.laboratoiresAgrees, eq(schema.affectationsLaboratoires.laboratoireId, schema.laboratoiresAgrees.id))
+    .where(eq(schema.affectationsLaboratoires.id, id));
+  return results[0];
+}
+
 export async function updateAffectationLaboratoire(id: number, data: Partial<{
   statut: string;
   resultat: string;

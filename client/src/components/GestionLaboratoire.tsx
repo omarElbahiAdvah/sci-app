@@ -24,8 +24,11 @@ import {
   Mail,
   Timer,
   Beaker,
-  ClipboardList
+  ClipboardList,
+  Download,
+  Printer
 } from "lucide-react";
+import { RapportPrelevementPDF } from "./RapportPrelevementPDF";
 import { toast } from "sonner";
 
 interface Laboratoire {
@@ -59,10 +62,29 @@ interface Prelevement {
   modeAffectation: "automatique" | "manuel";
 }
 
+interface DUMInfo {
+  numeroDUM: string;
+  importateurNom: string;
+  importateurICE?: string;
+  descriptionMarchandise: string;
+  paysOrigine?: string;
+  valeurDeclaree?: number;
+  dateReception: string;
+}
+
+interface ControleurInfo {
+  nom: string;
+  matricule: string;
+  grade?: string;
+  organisme?: string;
+}
+
 interface GestionLaboratoireProps {
   dumId: number;
   prelevements: Prelevement[];
   laboratoires: Laboratoire[];
+  dumInfo?: DUMInfo;
+  controleurInfo?: ControleurInfo;
   onAffecterLabo?: (prelevementId: number, laboratoireId: number) => Promise<void>;
   onEnvoyerEchantillon?: (prelevementId: number) => Promise<void>;
   onSaisirResultat?: (prelevementId: number, resultat: string, observations: string) => Promise<void>;
@@ -122,6 +144,8 @@ export function GestionLaboratoire({
   dumId,
   prelevements,
   laboratoires = defaultLaboratoires,
+  dumInfo,
+  controleurInfo,
   onAffecterLabo,
   onEnvoyerEchantillon,
   onSaisirResultat,
@@ -186,13 +210,34 @@ export function GestionLaboratoire({
       {/* En-tête avec statistiques */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FlaskConical className="h-5 w-5" />
-            Gestion des Prélèvements et Laboratoires
-          </CardTitle>
-          <CardDescription>
-            Suivi des analyses en laboratoire pour la DUM
-          </CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <FlaskConical className="h-5 w-5" />
+                Gestion des Prélèvements et Laboratoires
+              </CardTitle>
+              <CardDescription>
+                Suivi des analyses en laboratoire pour la DUM
+              </CardDescription>
+            </div>
+            {dumInfo && prelevements.length > 0 && (
+              <RapportPrelevementPDF
+                dum={dumInfo}
+                echantillons={prelevements.map(p => ({
+                  id: p.id,
+                  numeroEchantillon: p.numeroEchantillon,
+                  typeAnalyse: p.typeAnalyse,
+                  statut: p.statut,
+                  resultat: p.resultat,
+                  laboratoireNom: p.laboratoireNom,
+                  datePrelevement: p.datePrelevement,
+                  dateResultat: p.dateResultat,
+                  observations: p.observations,
+                }))}
+                controleur={controleurInfo}
+              />
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -472,45 +517,148 @@ export function GestionLaboratoire({
         </DialogContent>
       </Dialog>
 
-      {/* Dialog de saisie résultat */}
+      {/* Dialog de saisie résultat amélioré */}
       <Dialog open={showResultatDialog} onOpenChange={setShowResultatDialog}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Saisir le résultat d'analyse</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5" />
+              Saisir le résultat d'analyse
+            </DialogTitle>
             <DialogDescription>
-              Échantillon: {selectedPrelevement?.numeroEchantillon}
+              Échantillon: <strong>{selectedPrelevement?.numeroEchantillon}</strong> - {selectedPrelevement?.typeAnalyse}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Résultat</Label>
-              <Select value={resultat} onValueChange={setResultat}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner le résultat" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="conforme">Conforme</SelectItem>
-                  <SelectItem value="non_conforme">Non conforme</SelectItem>
-                </SelectContent>
-              </Select>
+          
+          <div className="space-y-6">
+            {/* Informations de l'échantillon */}
+            <div className="p-4 bg-muted rounded-lg">
+              <h4 className="font-medium mb-2">Informations de l'échantillon</h4>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Type d'analyse:</span>
+                  <span className="ml-2 font-medium">{selectedPrelevement?.typeAnalyse}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Date prélèvement:</span>
+                  <span className="ml-2 font-medium">
+                    {selectedPrelevement?.datePrelevement ? new Date(selectedPrelevement.datePrelevement).toLocaleDateString('fr-FR') : 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Laboratoire:</span>
+                  <span className="ml-2 font-medium">{selectedPrelevement?.laboratoireNom || 'Non affecté'}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Mode:</span>
+                  <span className="ml-2 font-medium">
+                    {selectedPrelevement?.modeAffectation === 'automatique' ? 'Automatique' : 'Manuel'}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>Observations</Label>
-              <Textarea
-                value={observations}
-                onChange={(e) => setObservations(e.target.value)}
-                placeholder="Observations sur l'analyse..."
-                rows={4}
-              />
+
+            {/* Résultat de l'analyse */}
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">Résultat de l'analyse *</Label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div
+                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                      resultat === 'conforme'
+                        ? 'border-green-500 bg-green-50 dark:bg-green-950'
+                        : 'border-muted hover:border-green-300'
+                    }`}
+                    onClick={() => setResultat('conforme')}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                        resultat === 'conforme' ? 'bg-green-500 text-white' : 'bg-muted'
+                      }`}>
+                        <CheckCircle className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <div className="font-semibold">Conforme</div>
+                        <div className="text-sm text-muted-foreground">L'échantillon respecte les normes</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                      resultat === 'non_conforme'
+                        ? 'border-red-500 bg-red-50 dark:bg-red-950'
+                        : 'border-muted hover:border-red-300'
+                    }`}
+                    onClick={() => setResultat('non_conforme')}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
+                        resultat === 'non_conforme' ? 'bg-red-500 text-white' : 'bg-muted'
+                      }`}>
+                        <AlertCircle className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <div className="font-semibold">Non conforme</div>
+                        <div className="text-sm text-muted-foreground">L'échantillon ne respecte pas les normes</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Paramètres analysés (si non conforme) */}
+              {resultat === 'non_conforme' && (
+                <div className="space-y-2 p-4 border border-red-200 dark:border-red-800 rounded-lg bg-red-50/50 dark:bg-red-950/50">
+                  <Label className="text-red-700 dark:text-red-400">Paramètres non conformes *</Label>
+                  <Input
+                    placeholder="Ex: Taux de pesticides, Métaux lourds, Micro-organismes..."
+                    className="border-red-200 dark:border-red-800"
+                  />
+                  <p className="text-xs text-red-600 dark:text-red-400">
+                    Indiquez les paramètres qui ne respectent pas les normes
+                  </p>
+                </div>
+              )}
+
+              {/* Observations détaillées */}
+              <div className="space-y-2">
+                <Label>Observations détaillées</Label>
+                <Textarea
+                  value={observations}
+                  onChange={(e) => setObservations(e.target.value)}
+                  placeholder="Décrivez les résultats de l'analyse, les méthodes utilisées, les valeurs mesurées..."
+                  rows={4}
+                />
+              </div>
+
+              {/* Upload du rapport */}
+              <div className="space-y-2">
+                <Label>Rapport d'analyse (PDF)</Label>
+                <div className="border-2 border-dashed rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer">
+                  <FileText className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    Cliquez pour téléverser le rapport d'analyse du laboratoire
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Formats acceptés: PDF (max 10 Mo)
+                  </p>
+                  <input type="file" accept=".pdf" className="hidden" />
+                </div>
+              </div>
             </div>
           </div>
-          <DialogFooter>
+
+          <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowResultatDialog(false)}>
               Annuler
             </Button>
-            <Button onClick={handleSaisirResultat} disabled={loading || !resultat}>
-              {loading ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : null}
-              Enregistrer
+            <Button 
+              onClick={handleSaisirResultat} 
+              disabled={loading || !resultat}
+              className={resultat === 'conforme' ? 'bg-green-600 hover:bg-green-700' : resultat === 'non_conforme' ? 'bg-red-600 hover:bg-red-700' : ''}
+            >
+              {loading ? <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+              Enregistrer le résultat
             </Button>
           </DialogFooter>
         </DialogContent>

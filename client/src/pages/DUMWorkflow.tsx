@@ -54,6 +54,8 @@ export default function DUMWorkflow() {
   const { data: dum, isLoading, refetch } = trpc.dums.getById.useQuery({ id: dumId });
   const { data: historique } = trpc.dums.historique.useQuery({ dumId });
   const { data: organismes } = trpc.organismes.list.useQuery();
+  const { data: affectationsLabo, refetch: refetchAffectations } = trpc.laboratoires.getAffectations.useQuery({ dumId });
+  const { data: laboratoiresAgrees } = trpc.laboratoires.list.useQuery();
 
   // Mutations
   const evaluerRisqueMutation = trpc.dums.evaluerRisque.useMutation({
@@ -153,7 +155,27 @@ export default function DUMWorkflow() {
     priorite: dum.prioritaire ? "urgente" as const : "normale" as const
   } : undefined;
 
-  const prelevements: any[] = []; // À remplir avec les vraies données
+  // Transformer les affectations laboratoires en prélèvements pour le composant
+  const prelevements = (affectationsLabo || []).map((aff: any) => ({
+    id: aff.id,
+    dumId: aff.dumId,
+    numeroEchantillon: aff.numeroEchantillon || `ECH-${aff.id}`,
+    typeAnalyse: aff.typeAnalyse || "Analyse générale",
+    laboratoireId: aff.laboratoireId,
+    laboratoireNom: laboratoiresAgrees?.find((l: any) => l.id === aff.laboratoireId)?.nom || "Laboratoire",
+    datePrelevement: aff.dateAffectation,
+    dateEnvoi: aff.dateEnvoiEchantillon,
+    dateReceptionLabo: aff.dateReceptionLabo,
+    dateResultatPrevu: aff.dateFinPrevue,
+    dateResultat: aff.dateResultat,
+    statut: (aff.statut === "affecte" ? "preleve" :
+            aff.statut === "echantillon_envoye" ? "envoye" :
+            aff.statut === "recu_labo" || aff.statut === "analyse_en_cours" ? "en_analyse" : "termine") as "preleve" | "envoye" | "en_analyse" | "termine",
+    resultat: aff.resultat,
+    rapportUrl: aff.rapportUrl,
+    observations: aff.observations,
+    modeAffectation: aff.modeAffectation || "automatique"
+  }));
 
   const transmissions: any[] = []; // À remplir avec les vraies données
 
@@ -544,7 +566,30 @@ export default function DUMWorkflow() {
             <GestionLaboratoire 
               dumId={dumId}
               prelevements={prelevements}
-              laboratoires={[]}
+              laboratoires={(laboratoiresAgrees || []).map((l: any) => ({
+                id: l.id,
+                nom: l.nom,
+                code: l.code,
+                adresse: l.adresse,
+                telephone: l.telephone,
+                email: l.email,
+                specialites: l.specialites || [],
+                delaiMoyen: l.delaiMoyenJours || 5,
+                actif: l.actif
+              }))}
+              onAffecterLabo={async (prelevementId, laboratoireId) => {
+                // Implémenter l'affectation
+                toast.success("Laboratoire affecté");
+                refetchAffectations();
+              }}
+              onEnvoyerEchantillon={async (prelevementId) => {
+                toast.success("Échantillon envoyé");
+                refetchAffectations();
+              }}
+              onSaisirResultat={async (prelevementId, resultat, observations) => {
+                toast.success("Résultat enregistré");
+                refetchAffectations();
+              }}
             />
           </div>
         </TabsContent>

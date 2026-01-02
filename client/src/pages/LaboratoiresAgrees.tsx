@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,34 @@ export default function LaboratoiresAgrees() {
   const [filterSpecialite, setFilterSpecialite] = useState("all");
   const [filterRegion, setFilterRegion] = useState("all");
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showDetailDialog, setShowDetailDialog] = useState(false);
+  const [showAffectationDialog, setShowAffectationDialog] = useState(false);
+  const [selectedLabo, setSelectedLabo] = useState<any>(null);
+  const [, setLocation] = useLocation();
+  
+  // Pour l'affectation d'échantillon
+  const [affectationData, setAffectationData] = useState({
+    dumId: "",
+    typeAnalyse: "",
+    urgence: false,
+    observations: ""
+  });
+  
+  const { data: dumsEnAttente } = trpc.dums.list.useQuery({ statut: "controle_analyse" });
+  const { data: affectations, refetch: refetchAffectations } = trpc.laboratoires.getAffectations.useQuery();
+  
+  const affecterEchantillon = trpc.laboratoires.affecterEchantillon.useMutation({
+    onSuccess: () => {
+      toast.success("Échantillon affecté avec succès");
+      setShowAffectationDialog(false);
+      setAffectationData({ dumId: "", typeAnalyse: "", urgence: false, observations: "" });
+      refetch();
+      refetchAffectations();
+    },
+    onError: (error: any) => {
+      toast.error("Erreur: " + error.message);
+    }
+  });
   
   const { data: laboratoires, isLoading, refetch } = trpc.laboratoires.list.useQuery();
   const { data: stats } = trpc.laboratoires.stats.useQuery();
@@ -466,10 +495,25 @@ export default function LaboratoiresAgrees() {
 
                 {/* Actions */}
                 <div className="flex gap-2 pt-2">
-                  <Button variant="outline" size="sm" className="flex-1">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="flex-1"
+                    onClick={() => {
+                      setSelectedLabo(labo);
+                      setShowDetailDialog(true);
+                    }}
+                  >
                     Voir détails
                   </Button>
-                  <Button size="sm" className="flex-1 bg-green-600 hover:bg-green-700">
+                  <Button 
+                    size="sm" 
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                    onClick={() => {
+                      setSelectedLabo(labo);
+                      setShowAffectationDialog(true);
+                    }}
+                  >
                     Affecter échantillon
                   </Button>
                 </div>
@@ -478,6 +522,229 @@ export default function LaboratoiresAgrees() {
           ))
         )}
       </div>
+
+      {/* Dialog Détails Laboratoire */}
+      <Dialog open={showDetailDialog} onOpenChange={setShowDetailDialog}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FlaskConical className="h-5 w-5 text-green-600" />
+              {selectedLabo?.nom}
+            </DialogTitle>
+            <DialogDescription>
+              Code: {selectedLabo?.code} | Agrément: {selectedLabo?.numeroAgrement}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedLabo && (
+            <div className="space-y-6 py-4">
+              {/* Informations générales */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <MapPin className="h-4 w-4" /> Localisation
+                  </h4>
+                  <p className="text-sm text-gray-600">{selectedLabo.adresse}</p>
+                  <p className="text-sm text-gray-600">{selectedLabo.ville}, {selectedLabo.region}</p>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Phone className="h-4 w-4" /> Contact
+                  </h4>
+                  <p className="text-sm text-gray-600">{selectedLabo.telephone}</p>
+                  <p className="text-sm text-gray-600">{selectedLabo.email}</p>
+                </div>
+              </div>
+
+              {/* Spécialités */}
+              <div className="space-y-2">
+                <h4 className="font-semibold">Spécialités</h4>
+                <div className="flex flex-wrap gap-2">
+                  {(selectedLabo.specialites as string[])?.map((spec: string) => (
+                    <Badge key={spec} variant="secondary">{spec}</Badge>
+                  ))}
+                </div>
+              </div>
+
+              {/* Performance */}
+              <div className="grid grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-green-600">{selectedLabo.noteQualite || 4.0}/5</div>
+                    <div className="text-sm text-gray-500">Note qualité</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-blue-600">{selectedLabo.tauxConformite || 95}%</div>
+                    <div className="text-sm text-gray-500">Taux conformité</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-orange-600">{selectedLabo.delaiMoyenJours || 5}j</div>
+                    <div className="text-sm text-gray-500">Délai moyen</div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4 text-center">
+                    <div className="text-2xl font-bold text-purple-600">{selectedLabo.nombreAnalysesMois || 0}</div>
+                    <div className="text-sm text-gray-500">Analyses/mois</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Charge de travail */}
+              <div className="space-y-2">
+                <h4 className="font-semibold">Charge de travail actuelle</h4>
+                <div className="flex items-center gap-4">
+                  <Progress 
+                    value={((selectedLabo.chargeActuelle || 0) / (selectedLabo.capaciteJournaliere || 50)) * 100} 
+                    className="flex-1 h-3"
+                  />
+                  <span className="text-sm font-medium">
+                    {selectedLabo.chargeActuelle || 0} / {selectedLabo.capaciteJournaliere || 50} échantillons
+                  </span>
+                </div>
+              </div>
+
+              {/* Tarification */}
+              <div className="space-y-2">
+                <h4 className="font-semibold flex items-center gap-2">
+                  <DollarSign className="h-4 w-4" /> Tarification
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <div className="text-lg font-bold">{selectedLabo.tarifBase || 500} MAD</div>
+                    <div className="text-sm text-gray-500">Tarif de base</div>
+                  </div>
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <div className="text-lg font-bold">{selectedLabo.tarifUrgence || (selectedLabo.tarifBase || 500) * 1.5} MAD</div>
+                    <div className="text-sm text-gray-500">Tarif urgence</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDetailDialog(false)}>Fermer</Button>
+            <Button 
+              className="bg-green-600 hover:bg-green-700"
+              onClick={() => {
+                setShowDetailDialog(false);
+                setShowAffectationDialog(true);
+              }}
+            >
+              Affecter un échantillon
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Affectation Échantillon */}
+      <Dialog open={showAffectationDialog} onOpenChange={setShowAffectationDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Affecter un échantillon</DialogTitle>
+            <DialogDescription>
+              Laboratoire: {selectedLabo?.nom}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>DUM concernée</Label>
+              <Select 
+                value={affectationData.dumId} 
+                onValueChange={(v) => setAffectationData({...affectationData, dumId: v})}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner une DUM" />
+                </SelectTrigger>
+                <SelectContent>
+                  {dumsEnAttente?.map((dum: any) => (
+                    <SelectItem key={dum.id} value={String(dum.id)}>
+                      {dum.numeroDUM} - {dum.importateurNom}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Type d'analyse</Label>
+              <Select 
+                value={affectationData.typeAnalyse} 
+                onValueChange={(v) => setAffectationData({...affectationData, typeAnalyse: v})}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Sélectionner le type d'analyse" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(selectedLabo?.specialites as string[])?.map((spec: string) => (
+                    <SelectItem key={spec} value={spec}>{spec}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input 
+                type="checkbox" 
+                id="urgence"
+                checked={affectationData.urgence}
+                onChange={(e) => setAffectationData({...affectationData, urgence: e.target.checked})}
+                className="h-4 w-4"
+              />
+              <Label htmlFor="urgence">Analyse urgente (délai réduit)</Label>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Observations</Label>
+              <Textarea 
+                placeholder="Instructions spécifiques pour le laboratoire..."
+                value={affectationData.observations}
+                onChange={(e) => setAffectationData({...affectationData, observations: e.target.value})}
+              />
+            </div>
+
+            {selectedLabo && (
+              <div className="p-3 bg-blue-50 rounded-lg text-sm">
+                <div className="font-medium text-blue-800">Estimation</div>
+                <div className="text-blue-600">
+                  Délai: {affectationData.urgence ? selectedLabo.delaiUrgenceJours || 2 : selectedLabo.delaiMoyenJours || 5} jours
+                </div>
+                <div className="text-blue-600">
+                  Coût: {affectationData.urgence ? (selectedLabo.tarifUrgence || (selectedLabo.tarifBase || 500) * 1.5) : (selectedLabo.tarifBase || 500)} MAD
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAffectationDialog(false)}>Annuler</Button>
+            <Button 
+              className="bg-green-600 hover:bg-green-700"
+              onClick={() => {
+                if (!affectationData.dumId || !affectationData.typeAnalyse) {
+                  toast.error("Veuillez sélectionner une DUM et un type d'analyse");
+                  return;
+                }
+                affecterEchantillon.mutate({
+                  dumId: parseInt(affectationData.dumId),
+                  laboratoireId: selectedLabo?.id,
+                  typeAnalyse: affectationData.typeAnalyse,
+                  urgence: affectationData.urgence,
+                });
+              }}
+              disabled={affecterEchantillon.isPending}
+            >
+              {affecterEchantillon.isPending ? "Affectation..." : "Affecter"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,64 @@
+{
+  "query": "SELECT a.id, a.dumId, d.numeroDUM, a.numeroEchantillon, a.statut, a.resultat, l.nom as laboNom FROM affectations_laboratoires a JOIN dums d ON a.dumId = d.id JOIN laboratoires_agrees l ON a.laboratoireId = l.id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SELECT a.id, a.dumId, d.numeroDUM, a.numeroEchantillon, a.statut, a.resultat, l.nom as laboNom FROM affectations_laboratoires a JOIN dums d ON a.dumId = d.id JOIN laboratoires_agrees l ON a.laboratoireId = l.id;",
+  "rows": [
+    {
+      "id": "1",
+      "dumId": "60031",
+      "numeroDUM": "DUM-2025-000123",
+      "numeroEchantillon": "ECH-2026-0001",
+      "statut": "affecte",
+      "resultat": "NULL",
+      "laboNom": "Laboratoire Public d'Essais et d'Études"
+    },
+    {
+      "id": "2",
+      "dumId": "60033",
+      "numeroDUM": "DUM-2025-000125",
+      "numeroEchantillon": "ECH-2026-0003",
+      "statut": "termine",
+      "resultat": "conforme",
+      "laboNom": "Laboratoire IMANOR - Institut Marocain de Normalisation"
+    },
+    {
+      "id": "3",
+      "dumId": "60034",
+      "numeroDUM": "DUM-2025-000126",
+      "numeroEchantillon": "ECH-2026-0004",
+      "statut": "resultat_disponible",
+      "resultat": "non_conforme",
+      "laboNom": "Laboratoire Officiel d'Analyses et de Recherches Chimiques de Casablanca"
+    },
+    {
+      "id": "4",
+      "dumId": "60035",
+      "numeroDUM": "DUM-2025-000127",
+      "numeroEchantillon": "ECH-2026-0005",
+      "statut": "affecte",
+      "resultat": "NULL",
+      "laboNom": "Centre National pour la Recherche Scientifique et Technique"
+    },
+    {
+      "id": "5",
+      "dumId": "60037",
+      "numeroDUM": "DUM-2025-000129",
+      "numeroEchantillon": "ECH-2026-0007",
+      "statut": "termine",
+      "resultat": "conforme",
+      "laboNom": "Laboratoire Public d'Essais et d'Études"
+    },
+    {
+      "id": "6",
+      "dumId": "60038",
+      "numeroDUM": "DUM-2025-000130",
+      "numeroEchantillon": "ECH-2026-0008",
+      "statut": "resultat_disponible",
+      "resultat": "non_conforme",
+      "laboNom": "Laboratoire Officiel d'Analyses et de Recherches Chimiques"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tdumId\tnumeroDUM\tnumeroEchantillon\tstatut\tresultat\tlaboNom\n1\t60031\tDUM-2025-000123\tECH-2026-0001\taffecte\tNULL\tLaboratoire Public d'Essais et d'Études\n2\t60033\tDUM-2025-000125\tECH-2026-0003\ttermine\tconforme\tLaboratoire IMANOR - Institut Marocain de Normalisation\n3\t60034\tDUM-2025-000126\tECH-2026-0004\tresultat_disponible\tnon_conforme\tLaboratoire Officiel d'Analyses et de Recherches Chimiques de Casablanca\n4\t60035\tDUM-2025-000127\tECH-2026-0005\taffecte\tNULL\tCentre National pour la Recherche Scientifique et Technique\n5\t60037\tDUM-2025-000129\tECH-2026-0007\ttermine\tconforme\tLaboratoire Public d'Essais et d'Études\n6\t60038\tDUM-2025-000130\tECH-2026-0008\tresultat_disponible\tnon_conforme\tLaboratoire Officiel d'Analyses et de Recherches Chimiques\n",
+  "stderr": "",
+  "execution_time_ms": 54
+}

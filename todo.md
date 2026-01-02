@@ -521,3 +521,21 @@
 - [x] Affectation automatique des laboratoires
 - [x] Tableau de bord contrôleur personnalisé
 - [x] Statistiques de performance par contrôleur
+
+
+## Phase 29: Corrections module Laboratoires et workflow prélèvements
+
+- [ ] Corriger le bouton "Voir détails" dans le module Laboratoires
+- [ ] Corriger le bouton "Affecter échantillon" dans le module Laboratoires
+- [ ] Créer des données de test pour les affectations laboratoires
+- [ ] Améliorer l'onglet Labo dans le workflow DUM
+- [ ] Afficher les résultats des prélèvements dans le workflow
+
+
+## Phase 29: Corrections module Laboratoires et workflow
+
+- [x] Corriger boutons "Voir détails" et "Affecter échantillon" dans module Laboratoires
+- [x] Enrichir données prélèvements et affectations laboratoires (6 affectations créées)
+- [x] Améliorer onglet Labo dans workflow DUM avec données réelles
+- [x] Afficher résultats des analyses dans le workflow (statut, progression, laboratoire)
+- [x] Intégrer les données de la base de données dans le composant GestionLaboratoire

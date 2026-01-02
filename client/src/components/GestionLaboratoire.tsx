@@ -50,6 +50,10 @@ interface Prelevement {
   typeAnalyse: string;
   laboratoireId?: number;
   laboratoireNom?: string;
+  laboratoireCode?: string;
+  laboratoireTelephone?: string;
+  laboratoireEmail?: string;
+  laboratoireDelai?: number;
   datePrelevement: string;
   dateEnvoi?: string;
   dateReceptionLabo?: string;
@@ -370,27 +374,23 @@ export function GestionLaboratoire({
                       {labo || prelevement.laboratoireNom ? (
                         <div className="space-y-2 text-sm">
                           <div className="font-semibold">{labo?.nom || prelevement.laboratoireNom}</div>
-                          {labo && (
-                            <>
-                              <div className="text-muted-foreground">{labo.code}</div>
-                              {labo.telephone && (
-                                <div className="flex items-center gap-1">
-                                  <Phone className="h-3 w-3" />
-                                  {labo.telephone}
-                                </div>
-                              )}
-                              {labo.email && (
-                                <div className="flex items-center gap-1">
-                                  <Mail className="h-3 w-3" />
-                                  {labo.email}
-                                </div>
-                              )}
-                              <div className="flex items-center gap-1 text-muted-foreground">
-                                <Clock className="h-3 w-3" />
-                                Délai moyen: {labo.delaiMoyen} jours
-                              </div>
-                            </>
+                          <div className="text-muted-foreground">{labo?.code || prelevement.laboratoireCode}</div>
+                          {(labo?.telephone || prelevement.laboratoireTelephone) && (
+                            <div className="flex items-center gap-1">
+                              <Phone className="h-3 w-3" />
+                              {labo?.telephone || prelevement.laboratoireTelephone}
+                            </div>
                           )}
+                          {(labo?.email || prelevement.laboratoireEmail) && (
+                            <div className="flex items-center gap-1">
+                              <Mail className="h-3 w-3" />
+                              {labo?.email || prelevement.laboratoireEmail}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1 text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            Délai moyen: {labo?.delaiMoyen || prelevement.laboratoireDelai || 5} jours
+                          </div>
                         </div>
                       ) : (
                         <div className="text-center py-4 text-muted-foreground">

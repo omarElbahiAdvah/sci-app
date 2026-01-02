@@ -1,0 +1,40 @@
+{
+  "query": "SELECT id, dumId, laboratoireId, statut, resultat, typeAnalyse, observations, dateResultat FROM affectations_laboratoires WHERE dumId = 60037;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SELECT id, dumId, laboratoireId, statut, resultat, typeAnalyse, observations, dateResultat FROM affectations_laboratoires WHERE dumId = 60037;",
+  "rows": [
+    {
+      "id": "7",
+      "dumId": "60037",
+      "laboratoireId": "1",
+      "statut": "termine",
+      "resultat": "conforme",
+      "typeAnalyse": "Analyse microbiologique",
+      "observations": "Analyse des paramètres microbiologiques - Résultats conformes aux normes",
+      "dateResultat": "2025-12-25 19:00:00"
+    },
+    {
+      "id": "8",
+      "dumId": "60037",
+      "laboratoireId": "2",
+      "statut": "analyse_en_cours",
+      "resultat": "NULL",
+      "typeAnalyse": "Analyse physico-chimique",
+      "observations": "Analyse en cours - Vérification des paramètres physico-chimiques",
+      "dateResultat": "NULL"
+    },
+    {
+      "id": "9",
+      "dumId": "60037",
+      "laboratoireId": "3",
+      "statut": "recu_labo",
+      "resultat": "NULL",
+      "typeAnalyse": "Analyse organoleptique",
+      "observations": "Échantillon reçu au laboratoire - En attente de traitement",
+      "dateResultat": "NULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tdumId\tlaboratoireId\tstatut\tresultat\ttypeAnalyse\tobservations\tdateResultat\n7\t60037\t1\ttermine\tconforme\tAnalyse microbiologique\tAnalyse des paramètres microbiologiques - Résultats conformes aux normes\t2025-12-25 19:00:00\n8\t60037\t2\tanalyse_en_cours\tNULL\tAnalyse physico-chimique\tAnalyse en cours - Vérification des paramètres physico-chimiques\tNULL\n9\t60037\t3\trecu_labo\tNULL\tAnalyse organoleptique\tÉchantillon reçu au laboratoire - En attente de traitement\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 62
+}

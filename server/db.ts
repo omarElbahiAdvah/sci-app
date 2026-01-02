@@ -2159,12 +2159,35 @@ export async function getAffectationsLaboratoires(filters?: {
   laboratoireId?: number;
   statut?: string;
 }) {
-  let query = db.select().from(schema.affectationsLaboratoires);
-  
   const conditions = [];
   if (filters?.dumId) conditions.push(eq(schema.affectationsLaboratoires.dumId, filters.dumId));
   if (filters?.laboratoireId) conditions.push(eq(schema.affectationsLaboratoires.laboratoireId, filters.laboratoireId));
   if (filters?.statut) conditions.push(eq(schema.affectationsLaboratoires.statut, filters.statut as any));
+  
+  let query = db.select({
+    id: schema.affectationsLaboratoires.id,
+    dumId: schema.affectationsLaboratoires.dumId,
+    laboratoireId: schema.affectationsLaboratoires.laboratoireId,
+    typeAnalyse: schema.affectationsLaboratoires.typeAnalyse,
+    numeroEchantillon: schema.affectationsLaboratoires.numeroEchantillon,
+    statut: schema.affectationsLaboratoires.statut,
+    resultat: schema.affectationsLaboratoires.resultat,
+    observations: schema.affectationsLaboratoires.observations,
+    rapportUrl: schema.affectationsLaboratoires.rapportUrl,
+    dateAffectation: schema.affectationsLaboratoires.dateAffectation,
+    dateEnvoiEchantillon: schema.affectationsLaboratoires.dateEnvoiEchantillon,
+    dateReceptionLabo: schema.affectationsLaboratoires.dateReceptionLabo,
+    dateResultat: schema.affectationsLaboratoires.dateResultat,
+    dateFinPrevue: schema.affectationsLaboratoires.dateFinPrevue,
+    modeAffectation: schema.affectationsLaboratoires.modeAffectation,
+    laboratoireNom: schema.laboratoiresAgrees.nom,
+    laboratoireCode: schema.laboratoiresAgrees.code,
+    laboratoireTelephone: schema.laboratoiresAgrees.telephone,
+    laboratoireEmail: schema.laboratoiresAgrees.email,
+    laboratoireDelai: schema.laboratoiresAgrees.delaiMoyenJours,
+  })
+  .from(schema.affectationsLaboratoires)
+  .leftJoin(schema.laboratoiresAgrees, eq(schema.affectationsLaboratoires.laboratoireId, schema.laboratoiresAgrees.id));
   
   if (conditions.length > 0) {
     query = query.where(and(...conditions)) as any;

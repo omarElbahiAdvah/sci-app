@@ -1,0 +1,43 @@
+{
+  "query": "SELECT id, dumId, numeroEchantillon, typeAnalyse, laboratoireId, statut, resultat, observations, dateResultat FROM affectations_laboratoires WHERE dumId = 60037;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SELECT id, dumId, numeroEchantillon, typeAnalyse, laboratoireId, statut, resultat, observations, dateResultat FROM affectations_laboratoires WHERE dumId = 60037;",
+  "rows": [
+    {
+      "id": "7",
+      "dumId": "60037",
+      "numeroEchantillon": "ECH-2026-0101",
+      "typeAnalyse": "Analyse microbiologique",
+      "laboratoireId": "1",
+      "statut": "termine",
+      "resultat": "conforme",
+      "observations": "Analyse des paramètres microbiologiques - Résultats conformes aux normes",
+      "dateResultat": "2025-12-25 19:00:00"
+    },
+    {
+      "id": "8",
+      "dumId": "60037",
+      "numeroEchantillon": "ECH-2026-0102",
+      "typeAnalyse": "Analyse physico-chimique",
+      "laboratoireId": "2",
+      "statut": "analyse_en_cours",
+      "resultat": "NULL",
+      "observations": "Analyse en cours - Vérification des paramètres physico-chimiques",
+      "dateResultat": "NULL"
+    },
+    {
+      "id": "9",
+      "dumId": "60037",
+      "numeroEchantillon": "ECH-2026-0103",
+      "typeAnalyse": "Analyse organoleptique",
+      "laboratoireId": "3",
+      "statut": "recu_labo",
+      "resultat": "NULL",
+      "observations": "Échantillon reçu au laboratoire - En attente de traitement",
+      "dateResultat": "NULL"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tdumId\tnumeroEchantillon\ttypeAnalyse\tlaboratoireId\tstatut\tresultat\tobservations\tdateResultat\n7\t60037\tECH-2026-0101\tAnalyse microbiologique\t1\ttermine\tconforme\tAnalyse des paramètres microbiologiques - Résultats conformes aux normes\t2025-12-25 19:00:00\n8\t60037\tECH-2026-0102\tAnalyse physico-chimique\t2\tanalyse_en_cours\tNULL\tAnalyse en cours - Vérification des paramètres physico-chimiques\tNULL\n9\t60037\tECH-2026-0103\tAnalyse organoleptique\t3\trecu_labo\tNULL\tÉchantillon reçu au laboratoire - En attente de traitement\tNULL\n",
+  "stderr": "",
+  "execution_time_ms": 58
+}

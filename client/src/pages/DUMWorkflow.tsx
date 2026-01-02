@@ -166,7 +166,11 @@ export default function DUMWorkflow() {
     numeroEchantillon: aff.numeroEchantillon || `ECH-${aff.id}`,
     typeAnalyse: aff.typeAnalyse || "Analyse générale",
     laboratoireId: aff.laboratoireId,
-    laboratoireNom: laboratoiresAgrees?.find((l: any) => l.id === aff.laboratoireId)?.nom || "Laboratoire",
+    laboratoireNom: aff.laboratoireNom || laboratoiresAgrees?.find((l: any) => l.id === aff.laboratoireId)?.nom || "Laboratoire",
+    laboratoireCode: aff.laboratoireCode,
+    laboratoireTelephone: aff.laboratoireTelephone,
+    laboratoireEmail: aff.laboratoireEmail,
+    laboratoireDelai: aff.laboratoireDelai,
     datePrelevement: aff.dateAffectation,
     dateEnvoi: aff.dateEnvoiEchantillon,
     dateReceptionLabo: aff.dateReceptionLabo,
@@ -174,11 +178,12 @@ export default function DUMWorkflow() {
     dateResultat: aff.dateResultat,
     statut: (aff.statut === "affecte" ? "preleve" :
             aff.statut === "echantillon_envoye" ? "envoye" :
-            aff.statut === "recu_labo" || aff.statut === "analyse_en_cours" ? "en_analyse" : "termine") as "preleve" | "envoye" | "en_analyse" | "termine",
-    resultat: aff.resultat,
+            aff.statut === "recu_labo" || aff.statut === "analyse_en_cours" ? "en_analyse" :
+            aff.statut === "resultat_disponible" || aff.statut === "termine" ? "termine" : "en_analyse") as "preleve" | "envoye" | "en_analyse" | "termine",
+    resultat: aff.resultat as "conforme" | "non_conforme" | undefined,
     rapportUrl: aff.rapportUrl,
     observations: aff.observations,
-    modeAffectation: aff.modeAffectation || "automatique"
+    modeAffectation: (aff.modeAffectation || "automatique") as "automatique" | "manuel"
   }));
 
   const transmissions: any[] = []; // À remplir avec les vraies données

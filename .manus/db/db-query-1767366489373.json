@@ -1,0 +1,19 @@
+{
+  "query": "SELECT d.id, d.numeroDum, d.controleurId, c.matricule, c.grade, c.userId, u.name as controleurNom\nFROM dums d\nLEFT JOIN controleurs c ON d.controleurId = c.id\nLEFT JOIN users u ON c.userId = u.id\nWHERE d.id = 60037;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SELECT d.id, d.numeroDum, d.controleurId, c.matricule, c.grade, c.userId, u.name as controleurNom\nFROM dums d\nLEFT JOIN controleurs c ON d.controleurId = c.id\nLEFT JOIN users u ON c.userId = u.id\nWHERE d.id = 60037;",
+  "rows": [
+    {
+      "id": "60037",
+      "numeroDum": "DUM-2025-000129",
+      "controleurId": "1",
+      "matricule": "CTRL-ONSSA-2024-001",
+      "grade": "Inspecteur Principal",
+      "userId": "30001",
+      "controleurNom": "Ahmed BENALI"
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tnumeroDum\tcontroleurId\tmatricule\tgrade\tuserId\tcontroleurNom\n60037\tDUM-2025-000129\t1\tCTRL-ONSSA-2024-001\tInspecteur Principal\t30001\tAhmed BENALI\n",
+  "stderr": "",
+  "execution_time_ms": 135
+}

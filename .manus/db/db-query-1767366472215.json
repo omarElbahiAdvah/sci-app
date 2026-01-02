@@ -1,0 +1,80 @@
+{
+  "query": "SELECT id, dumId, laboratoireId, numeroEchantillon, typeAnalyse, statut, resultat, modeAffectation, dateEnvoiEchantillon, dateReceptionLabo, dateResultat, observations \nFROM affectations_laboratoires \nWHERE dumId = 60037 \nORDER BY id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 2ysLRxkn5svVbvo.406f7b850fda --database 2T9HJch4rAP3Xnt4fWqFKL --execute SELECT id, dumId, laboratoireId, numeroEchantillon, typeAnalyse, statut, resultat, modeAffectation, dateEnvoiEchantillon, dateReceptionLabo, dateResultat, observations \nFROM affectations_laboratoires \nWHERE dumId = 60037 \nORDER BY id;",
+  "rows": [
+    {
+      "id": "7",
+      "dumId": "60037",
+      "laboratoireId": "1",
+      "numeroEchantillon": "ECH-2026-0101",
+      "typeAnalyse": "Analyse microbiologique",
+      "statut": "termine",
+      "resultat": "conforme",
+      "modeAffectation": "automatique",
+      "dateEnvoiEchantillon": "NULL",
+      "dateReceptionLabo": "2025-12-20 19:00:00",
+      "dateResultat": "2025-12-25 19:00:00",
+      "observations": "Analyse des paramètres microbiologiques - Résultats conformes aux normes"
+    },
+    {
+      "id": "8",
+      "dumId": "60037",
+      "laboratoireId": "2",
+      "numeroEchantillon": "ECH-2026-0102",
+      "typeAnalyse": "Analyse physico-chimique",
+      "statut": "analyse_en_cours",
+      "resultat": "NULL",
+      "modeAffectation": "automatique",
+      "dateEnvoiEchantillon": "NULL",
+      "dateReceptionLabo": "2025-12-28 19:00:00",
+      "dateResultat": "NULL",
+      "observations": "Analyse en cours - Vérification des paramètres physico-chimiques"
+    },
+    {
+      "id": "9",
+      "dumId": "60037",
+      "laboratoireId": "3",
+      "numeroEchantillon": "ECH-2026-0103",
+      "typeAnalyse": "Analyse organoleptique",
+      "statut": "recu_labo",
+      "resultat": "NULL",
+      "modeAffectation": "manuel",
+      "dateEnvoiEchantillon": "NULL",
+      "dateReceptionLabo": "2025-12-30 19:00:00",
+      "dateResultat": "NULL",
+      "observations": "Échantillon reçu au laboratoire - En attente de traitement"
+    },
+    {
+      "id": "13",
+      "dumId": "60037",
+      "laboratoireId": "2",
+      "numeroEchantillon": "ECH-2026-0104",
+      "typeAnalyse": "Analyse microbiologique",
+      "statut": "termine",
+      "resultat": "non_conforme",
+      "modeAffectation": "automatique",
+      "dateEnvoiEchantillon": "2025-12-28 00:00:00",
+      "dateReceptionLabo": "2025-12-29 00:00:00",
+      "dateResultat": "2026-01-02 00:00:00",
+      "observations": "RÉSULTAT NON CONFORME - Présence de Salmonella détectée. Taux de contamination: 15 UFC/g (norme: 0 UFC/g). Échantillon prélevé sur lot n°2025-FR-4521. Action corrective requise: destruction du lot ou traitement thermique."
+    },
+    {
+      "id": "14",
+      "dumId": "60037",
+      "laboratoireId": "3",
+      "numeroEchantillon": "ECH-2026-0105",
+      "typeAnalyse": "Analyse des résidus de pesticides",
+      "statut": "termine",
+      "resultat": "non_conforme",
+      "modeAffectation": "manuel",
+      "dateEnvoiEchantillon": "2025-12-29 00:00:00",
+      "dateReceptionLabo": "2025-12-30 00:00:00",
+      "dateResultat": "2026-01-02 00:00:00",
+      "observations": "RÉSULTAT NON CONFORME - Dépassement des LMR (Limites Maximales de Résidus). Chlorpyrifos: 0.15 mg/kg (LMR: 0.01 mg/kg). Deltamethrine: 0.08 mg/kg (LMR: 0.05 mg/kg). Produit impropre à la consommation."
+    }
+  ],
+  "messages": [],
+  "stdout": "id\tdumId\tlaboratoireId\tnumeroEchantillon\ttypeAnalyse\tstatut\tresultat\tmodeAffectation\tdateEnvoiEchantillon\tdateReceptionLabo\tdateResultat\tobservations\n7\t60037\t1\tECH-2026-0101\tAnalyse microbiologique\ttermine\tconforme\tautomatique\tNULL\t2025-12-20 19:00:00\t2025-12-25 19:00:00\tAnalyse des paramètres microbiologiques - Résultats conformes aux normes\n8\t60037\t2\tECH-2026-0102\tAnalyse physico-chimique\tanalyse_en_cours\tNULL\tautomatique\tNULL\t2025-12-28 19:00:00\tNULL\tAnalyse en cours - Vérification des paramètres physico-chimiques\n9\t60037\t3\tECH-2026-0103\tAnalyse organoleptique\trecu_labo\tNULL\tmanuel\tNULL\t2025-12-30 19:00:00\tNULL\tÉchantillon reçu au laboratoire - En attente de traitement\n13\t60037\t2\tECH-2026-0104\tAnalyse microbiologique\ttermine\tnon_conforme\tautomatique\t2025-12-28 00:00:00\t2025-12-29 00:00:00\t2026-01-02 00:00:00\tRÉSULTAT NON CONFORME - Présence de Salmonella détectée. Taux de contamination: 15 UFC/g (norme: 0 UFC/g). Échantillon prélevé sur lot n°2025-FR-4521. Action corrective requise: destruction du lot ou traitement thermique.\n14\t60037\t3\tECH-2026-0105\tAnalyse des résidus de pesticides\ttermine\tnon_conforme\tmanuel\t2025-12-29 00:00:00\t2025-12-30 00:00:00\t2026-01-02 00:00:00\tRÉSULTAT NON CONFORME - Dépassement des LMR (Limites Maximales de Résidus). Chlorpyrifos: 0.15 mg/kg (LMR: 0.01 mg/kg). Deltamethrine: 0.08 mg/kg (LMR: 0.05 mg/kg). Produit impropre à la consommation.\n",
+  "stderr": "",
+  "execution_time_ms": 61
+}

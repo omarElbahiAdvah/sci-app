@@ -539,3 +539,11 @@
 - [x] Améliorer onglet Labo dans workflow DUM avec données réelles
 - [x] Afficher résultats des analyses dans le workflow (statut, progression, laboratoire)
 - [x] Intégrer les données de la base de données dans le composant GestionLaboratoire
+
+
+## Phase 30: Enrichissement données workflow Labo
+
+- [x] Créer un contrôleur de test (Ahmed BENALI) et l'assigner à la DUM 60037
+- [x] Ajouter 3 échantillons avec différents statuts (en cours, terminé, reçu)
+- [x] Afficher les résultats d'analyse complets (conforme/non conforme)
+- [x] Améliorer l'affichage du contrôleur assigné avec nom, matricule, grade, stats

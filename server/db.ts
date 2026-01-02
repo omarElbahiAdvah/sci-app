@@ -2208,7 +2208,32 @@ export async function getControleurs() {
 }
 
 export async function getControleurById(id: number) {
-  const results = await db.select().from(schema.controleurs)
+  const results = await db.select({
+    id: schema.controleurs.id,
+    userId: schema.controleurs.userId,
+    matricule: schema.controleurs.matricule,
+    grade: schema.controleurs.grade,
+    dateRecrutement: schema.controleurs.dateRecrutement,
+    organismeId: schema.controleurs.organismeId,
+    bureauDouane: schema.controleurs.bureauDouane,
+    zone: schema.controleurs.zone,
+    specialisations: schema.controleurs.specialisations,
+    chargeActuelle: schema.controleurs.chargeActuelle,
+    chargeMaximale: schema.controleurs.chargeMaximale,
+    nombreControlesTotal: schema.controleurs.nombreControlesTotal,
+    nombreControlesMois: schema.controleurs.nombreControlesMois,
+    tauxConformite: schema.controleurs.tauxConformite,
+    delaiMoyenTraitement: schema.controleurs.delaiMoyenTraitement,
+    notePerformance: schema.controleurs.notePerformance,
+    disponible: schema.controleurs.disponible,
+    actif: schema.controleurs.actif,
+    createdAt: schema.controleurs.createdAt,
+    updatedAt: schema.controleurs.updatedAt,
+    userName: schema.users.name,
+    userEmail: schema.users.email,
+  })
+    .from(schema.controleurs)
+    .leftJoin(schema.users, eq(schema.controleurs.userId, schema.users.id))
     .where(eq(schema.controleurs.id, id));
   return results[0];
 }

@@ -56,6 +56,10 @@ export default function DUMWorkflow() {
   const { data: organismes } = trpc.organismes.list.useQuery();
   const { data: affectationsLabo, refetch: refetchAffectations } = trpc.laboratoires.getAffectations.useQuery({ dumId });
   const { data: laboratoiresAgrees } = trpc.laboratoires.list.useQuery();
+  const { data: controleurInfo } = trpc.controleurs.getById.useQuery(
+    { id: dum?.controleurId || 0 },
+    { enabled: !!dum?.controleurId }
+  );
 
   // Mutations
   const evaluerRisqueMutation = trpc.dums.evaluerRisque.useMutation({
@@ -539,15 +543,46 @@ export default function DUMWorkflow() {
               <CardContent>
                 {dum.controleurId ? (
                   <div className="p-4 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <CheckCircle className="h-8 w-8 text-green-600" />
-                      <div>
-                        <div className="font-semibold">Contrôleur assigné</div>
-                        <div className="text-sm text-muted-foreground">
-                          ID: {dum.controleurId} • Assigné le {dum.dateAssignation ? new Date(dum.dateAssignation).toLocaleDateString('fr-FR') : 'N/A'}
+                    <div className="flex items-center gap-4">
+                      <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                        <User className="h-8 w-8 text-green-600" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="font-semibold text-lg">
+                          {controleurInfo?.userName || 'Contrôleur assigné'}
                         </div>
+                        <div className="text-sm text-muted-foreground">
+                          {controleurInfo?.matricule || `ID: ${dum.controleurId}`}
+                          {controleurInfo?.grade && ` • ${controleurInfo.grade}`}
+                        </div>
+                        {controleurInfo?.bureauDouane && (
+                          <div className="text-sm text-muted-foreground">
+                            📍 {controleurInfo.bureauDouane}
+                          </div>
+                        )}
                         {organisme && (
-                          <div className="text-sm mt-1">Organisme: {organisme.nom}</div>
+                          <div className="text-sm mt-1 font-medium text-green-700 dark:text-green-400">
+                            🏢 {organisme.nom}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-right">
+                        {controleurInfo && (
+                          <>
+                            <div className="text-sm">
+                              <span className="font-medium">{controleurInfo.nombreControlesMois || 0}</span>
+                              <span className="text-muted-foreground"> contrôles/mois</span>
+                            </div>
+                            <div className="text-sm">
+                              <span className="font-medium">{Number(controleurInfo.tauxConformite || 0).toFixed(1)}%</span>
+                              <span className="text-muted-foreground"> conformité</span>
+                            </div>
+                            <div className="flex items-center gap-1 mt-1">
+                              {[1,2,3,4,5].map(i => (
+                                <span key={i} className={`text-sm ${i <= Math.round(Number(controleurInfo.notePerformance || 0)) ? 'text-yellow-500' : 'text-gray-300'}`}>★</span>
+                              ))}
+                            </div>
+                          </>
                         )}
                       </div>
                     </div>

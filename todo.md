@@ -512,3 +512,12 @@
 - [ ] Statistiques des dossiers traités/validés/rejetés
 - [ ] Recherche par produits importés
 - [ ] Interface conversationnelle intuitive
+
+## Phase 28: Intégration des 3 suggestions
+
+- [x] Intégration API PortNet (réception DUM automatique)
+- [x] Intégration API PortNet (transmission résultats)
+- [x] Référentiel laboratoires agréés (spécialités, délais, tarifs)
+- [x] Affectation automatique des laboratoires
+- [x] Tableau de bord contrôleur personnalisé
+- [x] Statistiques de performance par contrôleur

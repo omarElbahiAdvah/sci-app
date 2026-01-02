@@ -33,6 +33,8 @@ import {
   Scan,
   Award,
   Bot,
+  Beaker,
+  UserCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
@@ -181,6 +183,18 @@ export function SCILayout({ children }: SCILayoutProps) {
       href: "/chatbot",
       icon: Bot,
       roles: ["admin", "agent_cellule", "controleur"],
+    },
+    {
+      title: "Laboratoires",
+      href: "/laboratoires",
+      icon: Beaker,
+      roles: ["admin", "agent_cellule"],
+    },
+    {
+      title: "Mon Tableau de Bord",
+      href: "/mon-tableau-de-bord",
+      icon: UserCheck,
+      roles: ["controleur"],
     },
   ];
 

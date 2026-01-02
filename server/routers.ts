@@ -2043,6 +2043,307 @@ export const appRouter = router({
   }),
 
   // Router pour le chatbot KMS/RAG
+  // Router pour les laboratoires agréés
+  laboratoires: router({
+    list: protectedProcedure.query(async () => {
+      return await db.getLaboratoiresAgrees();
+    }),
+
+    stats: protectedProcedure.query(async () => {
+      return await db.getLaboratoiresStats();
+    }),
+
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const labo = await db.getLaboratoireById(input.id);
+        if (!labo) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Laboratoire non trouvé" });
+        }
+        return labo;
+      }),
+
+    create: protectedProcedure
+      .input(z.object({
+        code: z.string(),
+        nom: z.string(),
+        adresse: z.string().optional(),
+        ville: z.string().optional(),
+        region: z.string().optional(),
+        telephone: z.string().optional(),
+        email: z.string().email().optional(),
+        numeroAgrement: z.string(),
+        dateAgrement: z.string(),
+        specialites: z.array(z.string()),
+        capaciteJournaliere: z.number().optional(),
+        delaiMoyenJours: z.number().optional(),
+        tarifBase: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const id = await db.createLaboratoire(input);
+        return { id, success: true };
+      }),
+
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        data: z.object({
+          nom: z.string().optional(),
+          adresse: z.string().optional(),
+          ville: z.string().optional(),
+          region: z.string().optional(),
+          telephone: z.string().optional(),
+          email: z.string().email().optional(),
+          specialites: z.array(z.string()).optional(),
+          capaciteJournaliere: z.number().optional(),
+          delaiMoyenJours: z.number().optional(),
+          tarifBase: z.number().optional(),
+          disponible: z.boolean().optional(),
+          actif: z.boolean().optional(),
+        }),
+      }))
+      .mutation(async ({ input }) => {
+        await db.updateLaboratoire(input.id, input.data);
+        return { success: true };
+      }),
+
+    // Affecter un échantillon à un laboratoire
+    affecterEchantillon: protectedProcedure
+      .input(z.object({
+        dumId: z.number(),
+        laboratoireId: z.number(),
+        typeAnalyse: z.string(),
+        urgence: z.boolean().optional(),
+        modeAffectation: z.enum(["automatique", "manuel", "urgence", "specialisation"]).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const id = await db.createAffectationLaboratoire({
+          ...input,
+          affectePar: ctx.user.id,
+        });
+        return { id, success: true };
+      }),
+
+    // Affectation automatique basée sur les critères
+    affectationAutomatique: protectedProcedure
+      .input(z.object({
+        dumId: z.number(),
+        typeAnalyse: z.string(),
+        urgence: z.boolean().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        // Trouver le meilleur laboratoire
+        const labos = await db.getLaboratoiresAgrees();
+        const labosDisponibles = labos.filter((l: any) => 
+          l.disponible && 
+          l.actif && 
+          (l.specialites as string[])?.some(s => s.toLowerCase().includes(input.typeAnalyse.toLowerCase()))
+        );
+
+        if (labosDisponibles.length === 0) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Aucun laboratoire disponible pour ce type d'analyse" });
+        }
+
+        // Sélectionner le labo avec la meilleure note et la charge la plus faible
+        const meilleurLabo = labosDisponibles.sort((a: any, b: any) => {
+          const scoreA = (a.noteQualite || 4) - ((a.chargeActuelle || 0) / (a.capaciteJournaliere || 50));
+          const scoreB = (b.noteQualite || 4) - ((b.chargeActuelle || 0) / (b.capaciteJournaliere || 50));
+          return scoreB - scoreA;
+        })[0];
+
+        const id = await db.createAffectationLaboratoire({
+          dumId: input.dumId,
+          laboratoireId: meilleurLabo.id,
+          typeAnalyse: input.typeAnalyse,
+          urgence: input.urgence || false,
+          modeAffectation: "automatique",
+          affectePar: ctx.user.id,
+        });
+
+        return { id, laboratoireId: meilleurLabo.id, laboratoireNom: meilleurLabo.nom, success: true };
+      }),
+
+    // Suivre les affectations
+    getAffectations: protectedProcedure
+      .input(z.object({
+        dumId: z.number().optional(),
+        laboratoireId: z.number().optional(),
+        statut: z.string().optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getAffectationsLaboratoires(input);
+      }),
+
+    // Mettre à jour le statut d'une affectation
+    updateAffectation: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        statut: z.enum(["affecte", "echantillon_envoye", "recu_labo", "analyse_en_cours", "resultat_disponible", "termine", "annule"]),
+        resultat: z.enum(["conforme", "non_conforme"]).optional(),
+        observations: z.string().optional(),
+        rapportUrl: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await db.updateAffectationLaboratoire(input.id, input);
+        return { success: true };
+      }),
+  }),
+
+  // Router pour les contrôleurs
+  controleurs: router({
+    list: protectedProcedure.query(async () => {
+      return await db.getControleurs();
+    }),
+
+    stats: protectedProcedure.query(async () => {
+      return await db.getControleursStats();
+    }),
+
+    getById: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(async ({ input }) => {
+        const controleur = await db.getControleurById(input.id);
+        if (!controleur) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Contrôleur non trouvé" });
+        }
+        return controleur;
+      }),
+
+    // Tableau de bord du contrôleur connecté
+    monTableauDeBord: protectedProcedure.query(async ({ ctx }) => {
+      const controleur = await db.getControleurByUserId(ctx.user.id);
+      if (!controleur) {
+        return null;
+      }
+
+      // Récupérer les DUM assignées
+      const dumsAssignees = await db.getDUMs({ controleurId: controleur.id });
+      const enCours = dumsAssignees.filter((d: any) => !['conforme', 'non_conforme'].includes(d.statut));
+      const terminees = dumsAssignees.filter((d: any) => ['conforme', 'non_conforme'].includes(d.statut));
+
+      // Statistiques du mois
+      const now = new Date();
+      const debutMois = new Date(now.getFullYear(), now.getMonth(), 1);
+      const dumsMois = dumsAssignees.filter((d: any) => new Date(d.dateAssignation) >= debutMois);
+
+      return {
+        controleur,
+        dumsEnCours: enCours,
+        dumsTerminees: terminees.slice(0, 10),
+        stats: {
+          enCours: enCours.length,
+          terminesMois: dumsMois.filter((d: any) => ['conforme', 'non_conforme'].includes(d.statut)).length,
+          conformesMois: dumsMois.filter((d: any) => d.decisionFinale === 'conforme').length,
+          nonConformesMois: dumsMois.filter((d: any) => d.decisionFinale === 'non_conforme').length,
+          tauxConformite: controleur.tauxConformite || 0,
+          chargeActuelle: controleur.chargeActuelle || 0,
+          chargeMaximale: controleur.chargeMaximale || 20,
+        },
+      };
+    }),
+
+    create: protectedProcedure
+      .input(z.object({
+        userId: z.number(),
+        matricule: z.string(),
+        grade: z.string().optional(),
+        organismeId: z.number(),
+        bureauDouane: z.string().optional(),
+        zone: z.string().optional(),
+        specialisations: z.array(z.string()).optional(),
+        chargeMaximale: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const id = await db.createControleur(input);
+        return { id, success: true };
+      }),
+
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        data: z.object({
+          grade: z.string().optional(),
+          bureauDouane: z.string().optional(),
+          zone: z.string().optional(),
+          specialisations: z.array(z.string()).optional(),
+          chargeMaximale: z.number().optional(),
+          disponible: z.boolean().optional(),
+          motifIndisponibilite: z.string().optional(),
+          actif: z.boolean().optional(),
+        }),
+      }))
+      .mutation(async ({ input }) => {
+        await db.updateControleur(input.id, input.data);
+        return { success: true };
+      }),
+
+    // Statistiques mensuelles d'un contrôleur
+    getStatistiquesMensuelles: protectedProcedure
+      .input(z.object({
+        controleurId: z.number(),
+        annee: z.number().optional(),
+      }))
+      .query(async ({ input }) => {
+        return await db.getStatistiquesControleur(input.controleurId, input.annee || new Date().getFullYear());
+      }),
+  }),
+
+  // Router pour les communications PortNet
+  communicationsPortnet: router({
+    list: protectedProcedure
+      .input(z.object({
+        dumId: z.number().optional(),
+        type: z.string().optional(),
+        direction: z.enum(["entrant", "sortant"]).optional(),
+      }).optional())
+      .query(async ({ input }) => {
+        return await db.getCommunicationsPortnet(input);
+      }),
+
+    // Envoyer un résultat à PortNet
+    envoyerResultat: protectedProcedure
+      .input(z.object({
+        dumId: z.number(),
+        type: z.enum(["resultat_controle", "mainlevee", "blocage", "notification"]),
+        contenu: z.any(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const dum = await db.getDUMById(input.dumId);
+        if (!dum) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "DUM non trouvée" });
+        }
+
+        // Créer la communication
+        const id = await db.createCommunicationPortnet({
+          dumId: input.dumId,
+          numeroDUM: dum.numeroDUM,
+          type: input.type,
+          direction: "sortant",
+          contenu: input.contenu,
+          statut: "en_attente",
+          envoyePar: ctx.user.id,
+        });
+
+        // Simuler l'envoi à PortNet (en production, appeler l'API réelle)
+        setTimeout(async () => {
+          await db.updateCommunicationPortnet(id, {
+            statut: "envoye",
+            dateEnvoi: new Date(),
+            referencePortnet: `PN-${Date.now()}`,
+            codeRetour: "200",
+            messageRetour: "Reçu avec succès",
+          });
+        }, 1000);
+
+        return { id, success: true };
+      }),
+
+    // Récupérer les statistiques des communications
+    stats: protectedProcedure.query(async () => {
+      return await db.getCommunicationsPortnetStats();
+    }),
+  }),
+
   chatbot: router({
     ask: protectedProcedure
       .input(z.object({

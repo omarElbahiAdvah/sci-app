@@ -35,6 +35,8 @@ import ModuleOCR from "@/pages/ModuleOCR";
 import ClassementImportateurs from "@/pages/ClassementImportateurs";
 import DUMWorkflow from "@/pages/DUMWorkflow";
 import ChatbotSCI from "@/pages/ChatbotSCI";
+import LaboratoiresAgrees from "@/pages/LaboratoiresAgrees";
+import TableauBordControleur from "@/pages/TableauBordControleur";
 
 function App() {
   const { user, loading } = useAuth();
@@ -99,6 +101,8 @@ function App() {
           <Route path="/dum-workflow/:id" component={DUMWorkflow} />
           <Route path="/liste-dum" component={ListeDUM} />
           <Route path="/chatbot" component={ChatbotSCI} />
+          <Route path="/laboratoires" component={LaboratoiresAgrees} />
+          <Route path="/mon-tableau-de-bord" component={TableauBordControleur} />
           
           {/* Portail Importateurs */}
           <Route path="/portail/login" component={PortailLogin} />

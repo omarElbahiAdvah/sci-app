@@ -2024,3 +2024,339 @@ export async function getEcartsStats() {
     revues: Number(stats.revues) || 0,
   };
 }
+
+
+// ============================================================================
+// HELPERS LABORATOIRES AGRÉÉS
+// ============================================================================
+
+export async function getLaboratoiresAgrees() {
+  return db.select().from(schema.laboratoiresAgrees)
+    .where(eq(schema.laboratoiresAgrees.actif, true))
+    .orderBy(schema.laboratoiresAgrees.nom);
+}
+
+export async function getLaboratoireById(id: number) {
+  const results = await db.select().from(schema.laboratoiresAgrees)
+    .where(eq(schema.laboratoiresAgrees.id, id));
+  return results[0];
+}
+
+export async function createLaboratoire(data: {
+  code: string;
+  nom: string;
+  adresse?: string;
+  ville?: string;
+  region?: string;
+  telephone?: string;
+  email?: string;
+  numeroAgrement: string;
+  dateAgrement: string;
+  specialites: string[];
+  capaciteJournaliere?: number;
+  delaiMoyenJours?: number;
+  tarifBase?: number;
+}) {
+  const result = await db.insert(schema.laboratoiresAgrees).values({
+    code: data.code,
+    nom: data.nom,
+    adresse: data.adresse,
+    ville: data.ville,
+    region: data.region,
+    telephone: data.telephone,
+    email: data.email,
+    numeroAgrement: data.numeroAgrement,
+    dateAgrement: new Date(data.dateAgrement),
+    specialites: data.specialites,
+    capaciteJournaliere: data.capaciteJournaliere || 50,
+    delaiMoyenJours: data.delaiMoyenJours || 5,
+    tarifBase: data.tarifBase?.toString() || "500",
+  });
+  return result[0].insertId;
+}
+
+export async function updateLaboratoire(id: number, data: Partial<{
+  nom: string;
+  adresse: string;
+  ville: string;
+  region: string;
+  telephone: string;
+  email: string;
+  specialites: string[];
+  capaciteJournaliere: number;
+  delaiMoyenJours: number;
+  tarifBase: number;
+  disponible: boolean;
+  actif: boolean;
+  chargeActuelle: number;
+}>) {
+  const updateData: any = { ...data };
+  if (data.tarifBase !== undefined) {
+    updateData.tarifBase = data.tarifBase.toString();
+  }
+  await db.update(schema.laboratoiresAgrees).set(updateData).where(eq(schema.laboratoiresAgrees.id, id));
+}
+
+export async function getLaboratoiresStats() {
+  const labos = await db.select().from(schema.laboratoiresAgrees);
+  const actifs = labos.filter(l => l.actif);
+  const totalAnalyses = actifs.reduce((sum, l) => sum + (l.nombreAnalysesMois || 0), 0);
+  const delaiMoyen = actifs.length > 0 
+    ? Math.round(actifs.reduce((sum, l) => sum + (l.delaiMoyenJours || 5), 0) / actifs.length)
+    : 5;
+  const tauxConformite = actifs.length > 0
+    ? Math.round(actifs.reduce((sum, l) => sum + parseFloat(l.tauxConformite || "95"), 0) / actifs.length)
+    : 95;
+  
+  return {
+    totalActifs: actifs.length,
+    analysesMois: totalAnalyses,
+    delaiMoyen,
+    tauxConformite,
+  };
+}
+
+// ============================================================================
+// HELPERS AFFECTATIONS LABORATOIRES
+// ============================================================================
+
+export async function createAffectationLaboratoire(data: {
+  dumId: number;
+  laboratoireId: number;
+  typeAnalyse: string;
+  urgence?: boolean;
+  modeAffectation?: string;
+  affectePar: number;
+}) {
+  const numeroEchantillon = `ECH-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+  const labo = await getLaboratoireById(data.laboratoireId);
+  const delaiJours = data.urgence ? (labo?.delaiUrgenceJours || 2) : (labo?.delaiMoyenJours || 5);
+  const dateFinPrevue = new Date();
+  dateFinPrevue.setDate(dateFinPrevue.getDate() + delaiJours);
+
+  const result = await db.insert(schema.affectationsLaboratoires).values({
+    dumId: data.dumId,
+    laboratoireId: data.laboratoireId,
+    numeroEchantillon,
+    typeAnalyse: data.typeAnalyse,
+    urgence: data.urgence || false,
+    modeAffectation: (data.modeAffectation || "manuel") as any,
+    affectePar: data.affectePar,
+    dateFinPrevue,
+    statut: "affecte",
+  });
+
+  // Mettre à jour la charge du laboratoire
+  await db.update(schema.laboratoiresAgrees)
+    .set({ chargeActuelle: sql`${schema.laboratoiresAgrees.chargeActuelle} + 1` })
+    .where(eq(schema.laboratoiresAgrees.id, data.laboratoireId));
+
+  return result[0].insertId;
+}
+
+export async function getAffectationsLaboratoires(filters?: {
+  dumId?: number;
+  laboratoireId?: number;
+  statut?: string;
+}) {
+  let query = db.select().from(schema.affectationsLaboratoires);
+  
+  const conditions = [];
+  if (filters?.dumId) conditions.push(eq(schema.affectationsLaboratoires.dumId, filters.dumId));
+  if (filters?.laboratoireId) conditions.push(eq(schema.affectationsLaboratoires.laboratoireId, filters.laboratoireId));
+  if (filters?.statut) conditions.push(eq(schema.affectationsLaboratoires.statut, filters.statut as any));
+  
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query.orderBy(desc(schema.affectationsLaboratoires.dateAffectation));
+}
+
+export async function updateAffectationLaboratoire(id: number, data: Partial<{
+  statut: string;
+  resultat: string;
+  observations: string;
+  rapportUrl: string;
+  dateEnvoiEchantillon: Date;
+  dateReceptionLabo: Date;
+  dateDebutAnalyse: Date;
+  dateResultat: Date;
+}>) {
+  const updateData: any = { ...data };
+  if (data.statut === "termine" || data.statut === "annule") {
+    // Récupérer l'affectation pour décrémenter la charge du labo
+    const [affectation] = await db.select().from(schema.affectationsLaboratoires)
+      .where(eq(schema.affectationsLaboratoires.id, id));
+    if (affectation) {
+      await db.update(schema.laboratoiresAgrees)
+        .set({ chargeActuelle: sql`GREATEST(${schema.laboratoiresAgrees.chargeActuelle} - 1, 0)` })
+        .where(eq(schema.laboratoiresAgrees.id, affectation.laboratoireId));
+    }
+  }
+  await db.update(schema.affectationsLaboratoires).set(updateData).where(eq(schema.affectationsLaboratoires.id, id));
+}
+
+// ============================================================================
+// HELPERS CONTRÔLEURS
+// ============================================================================
+
+export async function getControleurs() {
+  return db.select().from(schema.controleurs)
+    .where(eq(schema.controleurs.actif, true))
+    .orderBy(schema.controleurs.matricule);
+}
+
+export async function getControleurById(id: number) {
+  const results = await db.select().from(schema.controleurs)
+    .where(eq(schema.controleurs.id, id));
+  return results[0];
+}
+
+export async function getControleurByUserId(userId: number) {
+  const results = await db.select().from(schema.controleurs)
+    .where(eq(schema.controleurs.userId, userId));
+  return results[0];
+}
+
+export async function createControleur(data: {
+  userId: number;
+  matricule: string;
+  grade?: string;
+  organismeId: number;
+  bureauDouane?: string;
+  zone?: string;
+  specialisations?: string[];
+  chargeMaximale?: number;
+}) {
+  const result = await db.insert(schema.controleurs).values({
+    userId: data.userId,
+    matricule: data.matricule,
+    grade: data.grade,
+    organismeId: data.organismeId,
+    bureauDouane: data.bureauDouane,
+    zone: data.zone,
+    specialisations: data.specialisations,
+    chargeMaximale: data.chargeMaximale || 20,
+  });
+  return result[0].insertId;
+}
+
+export async function updateControleur(id: number, data: Partial<{
+  grade: string;
+  bureauDouane: string;
+  zone: string;
+  specialisations: string[];
+  chargeMaximale: number;
+  chargeActuelle: number;
+  disponible: boolean;
+  motifIndisponibilite: string;
+  actif: boolean;
+  tauxConformite: string;
+  nombreControlesTotal: number;
+  nombreControlesMois: number;
+}>) {
+  await db.update(schema.controleurs).set(data as any).where(eq(schema.controleurs.id, id));
+}
+
+export async function getControleursStats() {
+  const controleurs = await db.select().from(schema.controleurs).where(eq(schema.controleurs.actif, true));
+  const disponibles = controleurs.filter(c => c.disponible);
+  const totalControles = controleurs.reduce((sum, c) => sum + (c.nombreControlesMois || 0), 0);
+  
+  return {
+    totalActifs: controleurs.length,
+    disponibles: disponibles.length,
+    indisponibles: controleurs.length - disponibles.length,
+    controlesMois: totalControles,
+    chargeGlobale: controleurs.reduce((sum, c) => sum + (c.chargeActuelle || 0), 0),
+    capaciteGlobale: controleurs.reduce((sum, c) => sum + (c.chargeMaximale || 20), 0),
+  };
+}
+
+export async function getStatistiquesControleur(controleurId: number, annee: number) {
+  return db.select().from(schema.statistiquesControleurs)
+    .where(and(
+      eq(schema.statistiquesControleurs.controleurId, controleurId),
+      eq(schema.statistiquesControleurs.annee, annee)
+    ))
+    .orderBy(schema.statistiquesControleurs.mois);
+}
+
+// ============================================================================
+// HELPERS COMMUNICATIONS PORTNET
+// ============================================================================
+
+export async function getCommunicationsPortnet(filters?: {
+  dumId?: number;
+  type?: string;
+  direction?: string;
+}) {
+  let query = db.select().from(schema.communicationsPortnet);
+  
+  const conditions = [];
+  if (filters?.dumId) conditions.push(eq(schema.communicationsPortnet.dumId, filters.dumId));
+  if (filters?.type) conditions.push(eq(schema.communicationsPortnet.type, filters.type as any));
+  if (filters?.direction) conditions.push(eq(schema.communicationsPortnet.direction, filters.direction as any));
+  
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+  
+  return query.orderBy(desc(schema.communicationsPortnet.createdAt));
+}
+
+export async function createCommunicationPortnet(data: {
+  dumId: number;
+  numeroDUM: string;
+  type: string;
+  direction: string;
+  contenu: any;
+  statut: string;
+  envoyePar: number;
+}) {
+  const result = await db.insert(schema.communicationsPortnet).values({
+    dumId: data.dumId,
+    numeroDUM: data.numeroDUM,
+    type: data.type as any,
+    direction: data.direction as any,
+    contenu: data.contenu,
+    statut: data.statut as any,
+    envoyePar: data.envoyePar,
+  });
+  return result[0].insertId;
+}
+
+export async function updateCommunicationPortnet(id: number, data: Partial<{
+  statut: string;
+  dateEnvoi: Date;
+  dateReponse: Date;
+  referencePortnet: string;
+  reponsePortnet: any;
+  codeRetour: string;
+  messageRetour: string;
+}>) {
+  await db.update(schema.communicationsPortnet).set(data as any).where(eq(schema.communicationsPortnet.id, id));
+}
+
+export async function getCommunicationsPortnetStats() {
+  const [stats] = await db.select({
+    total: count(),
+    entrants: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.direction} = 'entrant' THEN 1 ELSE 0 END)`,
+    sortants: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.direction} = 'sortant' THEN 1 ELSE 0 END)`,
+    enAttente: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.statut} = 'en_attente' THEN 1 ELSE 0 END)`,
+    envoyes: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.statut} = 'envoye' THEN 1 ELSE 0 END)`,
+    confirmes: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.statut} = 'confirme' THEN 1 ELSE 0 END)`,
+    erreurs: sql<number>`SUM(CASE WHEN ${schema.communicationsPortnet.statut} = 'erreur' THEN 1 ELSE 0 END)`,
+  }).from(schema.communicationsPortnet);
+  
+  return {
+    total: stats.total,
+    entrants: Number(stats.entrants) || 0,
+    sortants: Number(stats.sortants) || 0,
+    enAttente: Number(stats.enAttente) || 0,
+    envoyes: Number(stats.envoyes) || 0,
+    confirmes: Number(stats.confirmes) || 0,
+    erreurs: Number(stats.erreurs) || 0,
+  };
+}

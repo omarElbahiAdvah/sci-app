@@ -917,3 +917,263 @@ export const ecartsSuivi = mysqlTable("ecarts_suivi", {
 
 export type EcartSuivi = typeof ecartsSuivi.$inferSelect;
 export type InsertEcartSuivi = typeof ecartsSuivi.$inferInsert;
+
+// ============================================================================
+// LABORATOIRES AGRÉÉS
+// ============================================================================
+
+export const laboratoiresAgrees = mysqlTable("laboratoires_agrees", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Informations générales
+  code: varchar("code", { length: 50 }).notNull().unique(),
+  nom: varchar("nom", { length: 255 }).notNull(),
+  adresse: text("adresse"),
+  ville: varchar("ville", { length: 100 }),
+  region: varchar("region", { length: 100 }),
+  telephone: varchar("telephone", { length: 50 }),
+  email: varchar("email", { length: 320 }),
+  siteWeb: varchar("siteWeb", { length: 255 }),
+  
+  // Agrément
+  numeroAgrement: varchar("numeroAgrement", { length: 100 }).notNull(),
+  dateAgrement: date("dateAgrement").notNull(),
+  dateExpirationAgrement: date("dateExpirationAgrement"),
+  organismeAgrement: varchar("organismeAgrement", { length: 255 }), // Ex: SEMAC, ONSSA
+  
+  // Spécialités (types d'analyses)
+  specialites: json("specialites").notNull(), // ["microbiologie", "chimie", "toxicologie", etc.]
+  typesAnalyses: json("typesAnalyses"), // Liste détaillée des analyses proposées
+  
+  // Capacité et délais
+  capaciteJournaliere: int("capaciteJournaliere").default(50), // Nombre d'échantillons/jour
+  delaiMoyenJours: int("delaiMoyenJours").default(5), // Délai moyen en jours
+  delaiUrgenceJours: int("delaiUrgenceJours").default(2), // Délai en urgence
+  
+  // Tarification
+  tarifBase: decimal("tarifBase", { precision: 10, scale: 2 }), // Tarif de base en MAD
+  tarifUrgence: decimal("tarifUrgence", { precision: 10, scale: 2 }), // Supplément urgence
+  grilleTarifaire: json("grilleTarifaire"), // Tarifs par type d'analyse
+  
+  // Performance
+  tauxConformite: decimal("tauxConformite", { precision: 5, scale: 2 }).default("95.00"), // %
+  nombreAnalysesMois: int("nombreAnalysesMois").default(0),
+  noteQualite: decimal("noteQualite", { precision: 3, scale: 1 }).default("4.0"), // Note sur 5
+  
+  // Charge actuelle
+  chargeActuelle: int("chargeActuelle").default(0), // Échantillons en cours
+  disponible: boolean("disponible").default(true).notNull(),
+  
+  // Statut
+  actif: boolean("actif").default(true).notNull(),
+  
+  // Métadonnées
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type LaboratoireAgree = typeof laboratoiresAgrees.$inferSelect;
+export type InsertLaboratoireAgree = typeof laboratoiresAgrees.$inferInsert;
+
+// ============================================================================
+// AFFECTATIONS LABORATOIRES
+// ============================================================================
+
+export const affectationsLaboratoires = mysqlTable("affectations_laboratoires", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Références
+  dumId: int("dumId").notNull(),
+  controleAnalyseId: int("controleAnalyseId"),
+  laboratoireId: int("laboratoireId").notNull(),
+  
+  // Mode d'affectation
+  modeAffectation: mysqlEnum("modeAffectation", [
+    "automatique",
+    "manuel",
+    "urgence",
+    "specialisation"
+  ]).default("automatique").notNull(),
+  
+  // Critères d'affectation (pour traçabilité)
+  criteresAffectation: json("criteresAffectation"), // Pourquoi ce labo a été choisi
+  
+  // Échantillon
+  numeroEchantillon: varchar("numeroEchantillon", { length: 100 }),
+  typeAnalyse: varchar("typeAnalyse", { length: 255 }),
+  urgence: boolean("urgence").default(false).notNull(),
+  
+  // Dates
+  dateAffectation: timestamp("dateAffectation").defaultNow().notNull(),
+  dateEnvoiEchantillon: timestamp("dateEnvoiEchantillon"),
+  dateReceptionLabo: timestamp("dateReceptionLabo"),
+  dateDebutAnalyse: timestamp("dateDebutAnalyse"),
+  dateFinPrevue: timestamp("dateFinPrevue"),
+  dateResultat: timestamp("dateResultat"),
+  
+  // Statut
+  statut: mysqlEnum("statut", [
+    "affecte",
+    "echantillon_envoye",
+    "recu_labo",
+    "analyse_en_cours",
+    "resultat_disponible",
+    "termine",
+    "annule"
+  ]).default("affecte").notNull(),
+  
+  // Résultat
+  resultat: mysqlEnum("resultat", ["conforme", "non_conforme"]),
+  rapportUrl: varchar("rapportUrl", { length: 500 }),
+  observations: text("observations"),
+  
+  // Coût
+  coutAnalyse: decimal("coutAnalyse", { precision: 10, scale: 2 }),
+  
+  // Métadonnées
+  affectePar: int("affectePar"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type AffectationLaboratoire = typeof affectationsLaboratoires.$inferSelect;
+export type InsertAffectationLaboratoire = typeof affectationsLaboratoires.$inferInsert;
+
+// ============================================================================
+// CONTRÔLEURS (DÉTAILS ÉTENDUS)
+// ============================================================================
+
+export const controleurs = mysqlTable("controleurs", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Lien avec utilisateur
+  userId: int("userId").notNull().unique(),
+  
+  // Informations professionnelles
+  matricule: varchar("matricule", { length: 50 }).notNull().unique(),
+  grade: varchar("grade", { length: 100 }),
+  dateRecrutement: date("dateRecrutement"),
+  
+  // Affectation
+  organismeId: int("organismeId").notNull(),
+  bureauDouane: varchar("bureauDouane", { length: 100 }),
+  zone: varchar("zone", { length: 100 }),
+  
+  // Compétences
+  specialisations: json("specialisations"), // Codes SH ou types de produits
+  certifications: json("certifications"), // Certifications obtenues
+  
+  // Charge de travail
+  chargeActuelle: int("chargeActuelle").default(0).notNull(), // DUM en cours
+  chargeMaximale: int("chargeMaximale").default(20).notNull(), // Capacité max
+  
+  // Statistiques de performance
+  nombreControlesTotal: int("nombreControlesTotal").default(0).notNull(),
+  nombreControlesMois: int("nombreControlesMois").default(0).notNull(),
+  tauxConformite: decimal("tauxConformite", { precision: 5, scale: 2 }).default("0.00"),
+  delaiMoyenTraitement: int("delaiMoyenTraitement").default(0), // En heures
+  notePerformance: decimal("notePerformance", { precision: 3, scale: 1 }).default("0.0"), // Sur 5
+  
+  // Disponibilité
+  disponible: boolean("disponible").default(true).notNull(),
+  motifIndisponibilite: varchar("motifIndisponibilite", { length: 255 }),
+  dateRetour: date("dateRetour"),
+  
+  // Statut
+  actif: boolean("actif").default(true).notNull(),
+  
+  // Métadonnées
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Controleur = typeof controleurs.$inferSelect;
+export type InsertControleur = typeof controleurs.$inferInsert;
+
+// ============================================================================
+// STATISTIQUES CONTRÔLEURS (HISTORIQUE MENSUEL)
+// ============================================================================
+
+export const statistiquesControleurs = mysqlTable("statistiques_controleurs", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  controleurId: int("controleurId").notNull(),
+  mois: int("mois").notNull(), // 1-12
+  annee: int("annee").notNull(),
+  
+  // Volumes
+  nombreControlesDocumentaires: int("nombreControlesDocumentaires").default(0).notNull(),
+  nombreControlesPhysiques: int("nombreControlesPhysiques").default(0).notNull(),
+  nombrePrelevements: int("nombrePrelevements").default(0).notNull(),
+  nombreMisesEnConformite: int("nombreMisesEnConformite").default(0).notNull(),
+  
+  // Résultats
+  nombreConformes: int("nombreConformes").default(0).notNull(),
+  nombreNonConformes: int("nombreNonConformes").default(0).notNull(),
+  
+  // Performance
+  delaiMoyenTraitement: int("delaiMoyenTraitement").default(0), // En heures
+  tauxConformite: decimal("tauxConformite", { precision: 5, scale: 2 }).default("0.00"),
+  
+  // Métadonnées
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type StatistiquesControleur = typeof statistiquesControleurs.$inferSelect;
+export type InsertStatistiquesControleur = typeof statistiquesControleurs.$inferInsert;
+
+// ============================================================================
+// COMMUNICATIONS PORTNET
+// ============================================================================
+
+export const communicationsPortnet = mysqlTable("communications_portnet", {
+  id: int("id").autoincrement().primaryKey(),
+  
+  // Référence DUM
+  dumId: int("dumId").notNull(),
+  numeroDUM: varchar("numeroDUM", { length: 100 }).notNull(),
+  
+  // Type de communication
+  type: mysqlEnum("type", [
+    "reception_dum",
+    "demande_documents",
+    "resultat_controle",
+    "mainlevee",
+    "blocage",
+    "notification"
+  ]).notNull(),
+  
+  // Direction
+  direction: mysqlEnum("direction", ["entrant", "sortant"]).notNull(),
+  
+  // Contenu
+  contenu: json("contenu").notNull(), // Données échangées
+  
+  // Statut
+  statut: mysqlEnum("statut", [
+    "en_attente",
+    "envoye",
+    "recu",
+    "confirme",
+    "erreur"
+  ]).default("en_attente").notNull(),
+  
+  // Réponse PortNet
+  referencePortnet: varchar("referencePortnet", { length: 100 }),
+  reponsePortnet: json("reponsePortnet"),
+  codeRetour: varchar("codeRetour", { length: 20 }),
+  messageRetour: text("messageRetour"),
+  
+  // Dates
+  dateEnvoi: timestamp("dateEnvoi"),
+  dateReponse: timestamp("dateReponse"),
+  
+  // Métadonnées
+  envoyePar: int("envoyePar"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type CommunicationPortnet = typeof communicationsPortnet.$inferSelect;
+export type InsertCommunicationPortnet = typeof communicationsPortnet.$inferInsert;

@@ -261,11 +261,35 @@ export function GestionLaboratoire({
               <div className="text-2xl font-bold text-emerald-600">{stats.conformes}</div>
               <div className="text-sm text-muted-foreground">Conformes</div>
             </div>
-            <div className="text-center p-3 bg-red-50 dark:bg-red-950 rounded-lg">
+            <div className={`text-center p-3 rounded-lg ${stats.nonConformes > 0 ? 'bg-red-100 dark:bg-red-900 border-2 border-red-500 animate-pulse' : 'bg-red-50 dark:bg-red-950'}`}>
               <div className="text-2xl font-bold text-red-600">{stats.nonConformes}</div>
               <div className="text-sm text-muted-foreground">Non conformes</div>
             </div>
           </div>
+          
+          {/* Alerte si résultats non conformes */}
+          {stats.nonConformes > 0 && (
+            <div className="mt-4 p-4 bg-red-100 dark:bg-red-900/50 border border-red-300 dark:border-red-700 rounded-lg">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="h-6 w-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-semibold text-red-800 dark:text-red-300">
+                    Attention : {stats.nonConformes} résultat{stats.nonConformes > 1 ? 's' : ''} non conforme{stats.nonConformes > 1 ? 's' : ''} détecté{stats.nonConformes > 1 ? 's' : ''}
+                  </h4>
+                  <p className="text-sm text-red-700 dark:text-red-400 mt-1">
+                    Des analyses ont révélé des non-conformités. Une action corrective est requise avant la mainlevée de la marchandise.
+                    L'importateur a été notifié automatiquement.
+                  </p>
+                  <div className="flex gap-2 mt-3">
+                    <Badge variant="destructive">Blocage douanier actif</Badge>
+                    <Badge variant="outline" className="border-red-300 text-red-700 dark:border-red-700 dark:text-red-400">
+                      Mise en conformité requise
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -454,9 +478,32 @@ export function GestionLaboratoire({
 
                   {/* Observations */}
                   {prelevement.observations && (
-                    <div className="mt-4 pt-4 border-t">
-                      <div className="text-sm text-muted-foreground mb-1">Observations</div>
-                      <p className="text-sm">{prelevement.observations}</p>
+                    <div className={`mt-4 pt-4 border-t ${prelevement.resultat === 'non_conforme' ? 'bg-red-50 dark:bg-red-950/30 -mx-6 px-6 pb-4 border-red-200 dark:border-red-800' : ''}`}>
+                      {prelevement.resultat === 'non_conforme' ? (
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2 text-red-700 dark:text-red-400">
+                            <AlertCircle className="h-5 w-5" />
+                            <span className="font-semibold">ALERTE : Résultat Non Conforme</span>
+                          </div>
+                          <div className="p-3 bg-red-100 dark:bg-red-900/50 rounded-lg border border-red-300 dark:border-red-700">
+                            <div className="text-sm font-medium text-red-800 dark:text-red-300 mb-2">Détails de la non-conformité :</div>
+                            <p className="text-sm text-red-700 dark:text-red-400 whitespace-pre-wrap">{prelevement.observations}</p>
+                          </div>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="destructive" className="text-xs">
+                              Action corrective requise
+                            </Badge>
+                            <Badge variant="outline" className="text-xs border-red-300 text-red-700 dark:border-red-700 dark:text-red-400">
+                              Notification envoyée à l'importateur
+                            </Badge>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="text-sm text-muted-foreground mb-1">Observations</div>
+                          <p className="text-sm">{prelevement.observations}</p>
+                        </>
+                      )}
                     </div>
                   )}
                 </CardContent>

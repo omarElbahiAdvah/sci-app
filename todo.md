@@ -567,3 +567,10 @@
 - [x] Bouton "Aperçu" pour prévisualiser le rapport
 - [x] Bouton "Télécharger PDF" pour générer le document
 - [x] Service de notifications avec templates email professionnels
+
+
+## Phase 32: Données de test résultats non conformes
+
+- [ ] Créer des échantillons avec résultats non conformes
+- [ ] Améliorer l'affichage des alertes pour les non-conformités
+- [ ] Afficher les paramètres non conformes détaillés
